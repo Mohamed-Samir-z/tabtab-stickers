@@ -428,7 +428,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!inf.isImage) FilterChip(selected = audioMode == 0, enabled = inf.hasAudio, onClick = { audioMode = 0 }, label = { Text("صوت الفيديو") })
                         FilterChip(selected = audioMode == 1, onClick = { audioMode = 1 }, label = { Text("من مكتبة الأصوات") })
-                        FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("من غير صوت") })
+                        if (inf.isImage) FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("صورة فقط") }) else FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("من غير صوت") })
                     }
                     if (audioMode == 1) {
                         var eCat by remember { mutableStateOf(SOUND_CATS.first()) }
@@ -487,7 +487,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                         job = scope.launch {
                             try {
                                 val s = range.start.toLong(); val e = range.endInclusive.toLong()
-                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom, ar), caption) { progress = it }
+                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom, ar, audioMode == 1), caption) { progress = it }
                                 // audio
                                 val out = File(ctx.cacheDir, "clip_audio.m4a")
                                 audioFile = null; audioNote = null

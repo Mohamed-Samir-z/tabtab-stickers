@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Crop of the video frame: center (0..1) and zoom (>=1). */
-data class Crop(val cx: Float = 0.5f, val cy: Float = 0.5f, val zoom: Float = 1f, val aspect: Float = 1f)
+data class Crop(val cx: Float = 0.5f, val cy: Float = 0.5f, val zoom: Float = 1f, val aspect: Float = 1f, val pulse: Boolean = true)
 
 class StickerResult(
     val webp: ByteArray,
@@ -157,7 +157,7 @@ object Engine {
                             while (i < n) {
                                 ensureActive()
                                 val t = startMs + i * STEP_MS
-                                val zm = if (info.isImage) crop.zoom * (1f + 0.08f * (0.5f - 0.5f * kotlin.math.cos(twoPi * i / n))) else crop.zoom
+                                val zm = if (info.isImage && crop.pulse) crop.zoom * (1f + 0.08f * (0.5f - 0.5f * kotlin.math.cos(twoPi * i / n))) else crop.zoom
                                 val src = if (imgScaled != null) imgScaled.copy(Bitmap.Config.ARGB_8888, false)
                                 else if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
                                 else rr.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
