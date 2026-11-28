@@ -197,29 +197,7 @@ fun Home(stickers: List<Sticker>, onNew: (String) -> Unit, onAbout: () -> Unit, 
                     }
                 }
             } else {
-              var libCat by remember { mutableStateOf("الكل") }
-              Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf("الكل") + SOUND_CATS).forEach { c -> FilterChip(selected = libCat == c, onClick = { libCat = c }, label = { Text(c) }) }
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2), contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(SOUNDS.filter { libCat == "الكل" || it.cat == libCat }, key = { it.key }) { s ->
-                        Row(
-                            Modifier.clip(RoundedCornerShape(16.dp)).background(CardC).padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(s.emoji, fontSize = 24.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                            IconButton(onClick = { Player.playAsset(ctx, s.asset) }, Modifier.size(36.dp)) { Icon(Icons.Filled.PlayArrow, "شغل", tint = Mint) }
-                            IconButton(onClick = { Share.sendAsset(ctx, s.asset) }, Modifier.size(36.dp)) { Icon(Icons.Filled.Share, "ابعت", tint = Accent) }
-                        }
-                    }
-                }
-              }
+              SoundLibrary()
             }
         }
         Column(Modifier.fillMaxWidth().background(Surf).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -495,6 +473,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                                     when (audioMode) {
                                         0 -> if (Engine.extractAudio(ctx, u, s, s + min(e - s, Engine.MAX_MS), out)) {
                                             audioFile = out; audioNote = "الصوت جاهز، هتبعته في رسالة لوحده."
+                                            try { MySounds.save(ctx, out) } catch (_: Exception) {}
                                         } else audioNote = "مقدرتش أطلّع صوت الفيديو ده (نوعه مش مدعوم). الستيكر هيتحفظ من غير صوت."
                                         1 -> {
                                             ctx.assets.open(snd.asset).use { i -> out.outputStream().use { o -> i.copyTo(o) } }

@@ -117,6 +117,12 @@ object Share {
         }
     }
 
+    fun sendFile(ctx: Context, f: File) {
+        val dst = File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("sound_${f.nameWithoutExtension}.m4a")
+        f.copyTo(dst, overwrite = true)
+        send(ctx, dst, "audio/mp4")
+    }
+
     fun sendSticker(ctx: Context, id: String) {
         // WhatsApp treats a shared 512x512 webp as a sticker.
         val dst = File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("$id.webp")

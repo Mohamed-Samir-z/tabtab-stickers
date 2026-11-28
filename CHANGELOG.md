@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+- Sound library: search box, sections (ready sounds with categories, "أصوات فيديوهاتي").
+- "أصوات فيديوهاتي": the audio of every clip you make is saved automatically and can be shared alone or deleted.
+- Library can load an optional extra sound index (used only by private builds).
+
 ## 0.3.2
 - Crop shapes: مربع / طولي / عرضي / حر; sticker is drawn into the 512x512 canvas with transparent padding, no distortion.
 - Pinch zoom + pan rewritten: page scroll is locked while fingers are on the preview, smoother and clamped (up to 6x).
