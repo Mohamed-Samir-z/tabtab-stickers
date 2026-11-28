@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Crop of the video frame: center (0..1) and zoom (>=1). */
-data class Crop(val cx: Float = 0.5f, val cy: Float = 0.5f, val zoom: Float = 1f)
+data class Crop(val cx: Float = 0.5f, val cy: Float = 0.5f, val zoom: Float = 1f, val aspect: Float = 1f)
 
 class StickerResult(
     val webp: ByteArray,
@@ -40,6 +40,12 @@ class StickerResult(
 class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean, val isGif: Boolean = false, val isImage: Boolean = false)
 
 object Engine {
+    /** Largest region (w,h in source px) with aspect w/h = r that fits the source at zoom 1. */
+    fun region(w: Int, h: Int, r: Float): Pair<Float, Float> {
+        val sa = w.toFloat() / h
+        return if (sa >= r) Pair(h * r, h.toFloat()) else Pair(w.toFloat(), w / r)
+    }
+
     const val SIZE = 512
     const val MAX_BYTES = 500 * 1024
     const val MAX_MS = 5_000L
@@ -123,8 +129,12 @@ object Engine {
         try {
             val total = if (info.isImage) IMAGE_MS else (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
             val n = (total / STEP_MS).toInt().coerceAtLeast(1)
-            val minSide = min(info.width, info.height).coerceAtLeast(1)
-            val f = min(1f, SIZE * crop.zoom * (if (info.isImage) 1.1f else 1f) / minSide)
+            val ar = crop.aspect.coerceIn(0.2f, 5f)
+            val (rw0, rh0) = region(info.width, info.height, ar)
+            val tw = if (ar >= 1f) SIZE else (SIZE * ar).roundToInt().coerceAtLeast(8)
+            val th = if (ar >= 1f) (SIZE / ar).roundToInt().coerceAtLeast(8) else SIZE
+            val ox = (SIZE - tw) / 2; val oy = (SIZE - th) / 2
+            val f = min(1f, max(tw * crop.zoom / rw0, th * crop.zoom / rh0) * (if (info.isImage) 1.1f else 1f))
             val sw = (info.width * f).roundToInt().coerceAtLeast(2)
             val sh = (info.height * f).roundToInt().coerceAtLeast(2)
             val imgScaled: Bitmap? = if (info.isImage) {
@@ -152,12 +162,13 @@ object Engine {
                                 else if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
                                 else rr.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
                                 if (src != null) {
-                                    val side = min(src.width, src.height) / zm
-                                    val left = (crop.cx * src.width - side / 2).coerceIn(0f, src.width - side)
-                                    val top = (crop.cy * src.height - side / 2).coerceIn(0f, src.height - side)
+                                    val k = src.width.toFloat() / info.width
+                                    val rw = rw0 * k / zm; val rh = rh0 * k / zm
+                                    val left = (crop.cx * src.width - rw / 2).coerceIn(0f, (src.width - rw).coerceAtLeast(0f))
+                                    val top = (crop.cy * src.height - rh / 2).coerceIn(0f, (src.height - rh).coerceAtLeast(0f))
                                     val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
                                     val c = Canvas(out)
-                                    c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + side).toInt(), (top + side).toInt()), Rect(0, 0, SIZE, SIZE), paint)
+                                    c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + rw).toInt().coerceAtLeast(left.toInt() + 1), (top + rh).toInt().coerceAtLeast(top.toInt() + 1)), Rect(ox, oy, ox + tw, oy + th), paint)
                                     src.recycle()
                                     if (caption.isNotBlank()) drawCaption(c, caption.trim())
                                     slots[i] = Array(QUALITIES.size) { encode(out, QUALITIES[it]) }

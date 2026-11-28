@@ -10,6 +10,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.ImageView
 import android.widget.Toast
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.horizontalScroll
@@ -279,6 +282,9 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
     var audioFile by remember { mutableStateOf<File?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val previewFile = remember { File(ctx.cacheDir, "preview.webp") }
+    var gesturing by remember { mutableStateOf(false) }
+    var aspKey by remember { mutableStateOf("sq") }
+    val ar = when (aspKey) { "tall" -> 2f / 3f; "wide" -> 3f / 2f; "free" -> info?.let { it.width.toFloat() / it.height } ?: 1f; else -> 1f }.coerceIn(0.25f, 4f)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -321,7 +327,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "رجوع") }
             Text("ستيكر جديد", fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = !gesturing).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val res = result
             if (res != null) {
                 // ---- result ----
@@ -350,27 +356,43 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                     }
                 } else {
                     val inf = info!!
-                    Text("اسحب الصورة وكبّر بصباعين عشان تظبط القص المربع", color = Muted, fontSize = 13.sp)
+                    Text("اسحب الصورة وكبّر بصباعين عشان تظبط القص", color = Muted, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("sq" to "مربع", "tall" to "طولي", "wide" to "عرضي", "free" to "حر").forEach { (k, l) ->
+                            FilterChip(selected = aspKey == k, onClick = { aspKey = k; cx = 0.5f; cy = 0.5f; zoom = 1f }, label = { Text(l) })
+                        }
+                    }
                     var muted by remember { mutableStateOf(false) }
                     Box(
-                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color.Black)
+                        Modifier.fillMaxWidth(if (ar < 1f) ar else 1f).aspectRatio(ar).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)).background(Color.Black)
                             .border(1.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     ) {
                         LivePreview(
                             uri = src!!, info = inf, startMs = range.start.toLong(), endMs = range.endInclusive.toLong(),
-                            cx = cx, cy = cy, zoom = zoom, audioMode = audioMode, snd = snd, muted = muted || busy,
+                            cx = cx, cy = cy, zoom = zoom, aspect = ar, audioMode = audioMode, snd = snd, muted = muted || busy,
                         )
                         Box(
-                            Modifier.fillMaxSize().pointerInput(inf) {
-                                detectTransformGestures { _, pan, zc, _ ->
-                                    zoom = (zoom * zc).coerceIn(1f, 4f)
-                                    val minSide = min(inf.width, inf.height).toFloat()
-                                    val side = minSide / zoom
-                                    val w = size.width.toFloat().coerceAtLeast(1f)
-                                    val halfX = side / 2f / inf.width
-                                    val halfY = side / 2f / inf.height
-                                    cx = (cx - pan.x / w * side / inf.width).coerceIn(halfX, 1f - halfX)
-                                    cy = (cy - pan.y / w * side / inf.height).coerceIn(halfY, 1f - halfY)
+                            Modifier.fillMaxSize().pointerInput(inf, ar) {
+                                androidx.compose.foundation.gestures.awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    gesturing = true
+                                    try {
+                                        do {
+                                            val ev = awaitPointerEvent()
+                                            val zc = ev.calculateZoom(); val pan = ev.calculatePan()
+                                            if (zc != 1f || pan != androidx.compose.ui.geometry.Offset.Zero) {
+                                                zoom = (zoom * zc).coerceIn(1f, 6f)
+                                                val (rw0, rh0) = Engine.region(inf.width, inf.height, ar)
+                                                val rw = rw0 / zoom; val rh = rh0 / zoom
+                                                val bw = size.width.toFloat().coerceAtLeast(1f); val bh = size.height.toFloat().coerceAtLeast(1f)
+                                                val halfX = rw / 2f / inf.width
+                                                val halfY = rh / 2f / inf.height
+                                                cx = (cx - pan.x / bw * rw / inf.width).coerceIn(halfX, 1f - halfX)
+                                                cy = (cy - pan.y / bh * rh / inf.height).coerceIn(halfY, 1f - halfY)
+                                                ev.changes.forEach { it.consume() }
+                                            }
+                                        } while (ev.changes.any { it.pressed })
+                                    } finally { gesturing = false }
                                 }
                             }
                         )
@@ -459,7 +481,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                         job = scope.launch {
                             try {
                                 val s = range.start.toLong(); val e = range.endInclusive.toLong()
-                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom), caption) { progress = it }
+                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom, ar), caption) { progress = it }
                                 // audio
                                 val out = File(ctx.cacheDir, "clip_audio.m4a")
                                 audioFile = null; audioNote = null
@@ -531,19 +553,23 @@ fun About(onBack: () -> Unit) {
 /** Plays the trimmed range in a loop, cropped like the final sticker, with the chosen audio. */
 @Composable
 fun LivePreview(
-    uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, cx: Float, cy: Float, zoom: Float,
+    uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, cx: Float, cy: Float, zoom: Float, aspect: Float,
     audioMode: Int, snd: Snd, muted: Boolean,
 ) {
     val ctx = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val box = maxWidth
-        val minSide = min(info.width, info.height).coerceAtLeast(1).toFloat()
-        val dw = box * (zoom * info.width / minSide)
-        val dh = box * (zoom * info.height / minSide)
-        val ox = box / 2 - dw * cx
-        val oy = box / 2 - dh * cy
-        val m = Modifier.requiredSize(dw, dh).offset(ox + (box - dw) / 2, oy + (box - dh) / 2)
-        if (info.isGif || info.isImage) {
+        val boxW = maxWidth; val boxH = maxHeight
+        val (rw0, rh0) = Engine.region(info.width, info.height, aspect)
+        val rw = rw0 / zoom
+        val dw = boxW * (info.width / rw)
+        val dh = dw * (info.height.toFloat() / info.width)
+        val ox = boxW / 2 - dw * cx
+        val oy = boxH / 2 - dh * cy
+        val m = Modifier.requiredSize(dw, dh).offset(ox + (boxW - dw) / 2, oy + (boxH - dh) / 2)
+        if (info.isImage) {
+            val bmp = remember(uri) { android.graphics.BitmapFactory.decodeFile(uri.path!!)?.asImageBitmap() }
+            if (bmp != null) Image(bmp, null, m, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+        } else if (info.isGif) {
             AnimatedWebp(File(uri.path!!), m)
         } else {
             val mpRef = remember(uri) { arrayOfNulls<android.media.MediaPlayer>(1) }

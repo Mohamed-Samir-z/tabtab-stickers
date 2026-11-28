@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+- Crop shapes: مربع / طولي / عرضي / حر; sticker is drawn into the 512x512 canvas with transparent padding, no distortion.
+- Pinch zoom + pan rewritten: page scroll is locked while fingers are on the preview, smoother and clamped (up to 6x).
+- Photo preview fixed (shown as a normal image instead of a video surface).
+
 ## 0.3.1
 - Sound library: 58 original synthesized sounds in 7 categories (laugh, claps, alerts, surprise, sad, music, fun).
 - Sticker from photo (gentle zoom animation) and from video, two buttons on home.
