@@ -305,7 +305,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                         Text("🎞️", fontSize = 52.sp)
                         Spacer(Modifier.height(8.dp))
                         Text("اختار فيديو أو GIF", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("فيديو أو GIF لحد 10 ثواني هيتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
+                        Text("فيديو أو GIF لحد 5 ثواني هيتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
                     }
                 } else {
                     val inf = info!!
@@ -345,7 +345,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
 
                     // trim
                     val maxEnd = inf.durationMs.toFloat()
-                    Text("القص الزمني: من ${fmt(range.start)} إلى ${fmt(range.endInclusive)} (المدة ${fmt(range.endInclusive - range.start)}، الحد 10 ث)", fontSize = 14.sp)
+                    Text("القص الزمني: من ${fmt(range.start)} إلى ${fmt(range.endInclusive)} (المدة ${fmt(range.endInclusive - range.start)}، الحد 5 ث)", fontSize = 14.sp)
                     RangeSlider(
                         value = range, valueRange = 0f..maxEnd,
                         onValueChange = { r ->

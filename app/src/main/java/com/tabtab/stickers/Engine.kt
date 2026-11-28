@@ -39,7 +39,7 @@ class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAu
 object Engine {
     const val SIZE = 512
     const val MAX_BYTES = 500 * 1024
-    const val MAX_MS = 10_000L
+    const val MAX_MS = 5_000L
     private const val STEP_MS = 100L
     private val QUALITIES = intArrayOf(80, 62, 46, 32, 20)
 
