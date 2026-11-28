@@ -1,0 +1,242 @@
+package com.tabtab.stickers
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import android.net.Uri
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Crop of the video frame: center (0..1) and zoom (>=1). */
+data class Crop(val cx: Float = 0.5f, val cy: Float = 0.5f, val zoom: Float = 1f)
+
+class StickerResult(
+    val webp: ByteArray,
+    val durationMs: Long,
+    val fps: Float,
+    val quality: Int,
+    val shortened: Boolean,
+    val firstFrame: Bitmap,
+)
+
+class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean)
+
+object Engine {
+    const val SIZE = 512
+    const val MAX_BYTES = 500 * 1024
+    const val MAX_MS = 10_000L
+    private const val STEP_MS = 100L
+    private val QUALITIES = intArrayOf(80, 62, 46, 32, 20)
+
+    fun info(ctx: Context, uri: Uri): VideoInfo {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(ctx, uri)
+            val dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            var h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+            val audio = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            return VideoInfo(dur, w, h, audio)
+        } finally { r.release() }
+    }
+
+    /** Upright frame for preview, max ~720 on the long side. */
+    fun previewFrame(ctx: Context, uri: Uri, info: VideoInfo, atMs: Long): Bitmap? {
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(ctx, uri)
+            val f = min(1f, 720f / max(info.width, info.height).coerceAtLeast(1))
+            val w = (info.width * f).roundToInt().coerceAtLeast(2)
+            val h = (info.height * f).roundToInt().coerceAtLeast(2)
+            return r.getScaledFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, w, h)
+        } catch (e: Exception) { return null } finally { r.release() }
+    }
+
+    private fun encode(bmp: Bitmap, q: Int): ByteArray {
+        val bos = ByteArrayOutputStream()
+        val fmt = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
+        bmp.compress(fmt, q, bos)
+        return bos.toByteArray()
+    }
+
+    suspend fun build(
+        ctx: Context, uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, crop: Crop,
+        onProgress: (Float) -> Unit,
+    ): StickerResult = withContext(Dispatchers.Default) {
+        val r = MediaMetadataRetriever()
+        r.setDataSource(ctx, uri)
+        try {
+            val total = (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
+            val n = (total / STEP_MS).toInt().coerceAtLeast(1)
+            val minSide = min(info.width, info.height).coerceAtLeast(1)
+            val f = min(1f, SIZE * crop.zoom / minSide)
+            val sw = (info.width * f).roundToInt().coerceAtLeast(2)
+            val sh = (info.height * f).roundToInt().coerceAtLeast(2)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            val frames = ArrayList<Array<ByteArray>>()
+            var first: Bitmap? = null
+            for (i in 0 until n) {
+                val t = startMs + i * STEP_MS
+                var src = r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
+                if (src == null) {
+                    // keep timing by repeating the last frame
+                    if (frames.isNotEmpty()) { frames.add(frames.last()); onProgress((i + 1f) / n); continue }
+                    throw IllegalStateException("مقدرتش أقرا الفيديو")
+                }
+                val side = min(src.width, src.height) / crop.zoom
+                val left = (crop.cx * src.width - side / 2).coerceIn(0f, src.width - side)
+                val top = (crop.cy * src.height - side / 2).coerceIn(0f, src.height - side)
+                val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+                val c = Canvas(out)
+                c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + side).toInt(), (top + side).toInt()), Rect(0, 0, SIZE, SIZE), paint)
+                src.recycle()
+                frames.add(Array(QUALITIES.size) { encode(out, QUALITIES[it]) })
+                if (first == null) first = out.copy(Bitmap.Config.ARGB_8888, false) else Unit
+                out.recycle()
+                onProgress((i + 1f) / n * 0.9f)
+            }
+            val firstFrame = first ?: throw IllegalStateException("مفيش فريمات")
+
+            // pick the best combo (frame skip k, quality index) that fits under the limit
+            var count = frames.size
+            var shortened = false
+            while (true) {
+                var best: Triple<Int, Int, Double>? = null
+                for (k in 1..4) {
+                    val idxs = (0 until count step k).toList()
+                    for (qi in QUALITIES.indices) {
+                        val size = 200 + idxs.sumOf { frames[it][qi].size + 40 }
+                        if (size <= MAX_BYTES - 1500) {
+                            val score = QUALITIES[qi] * sqrt(10.0 / k)
+                            if (best == null || score > best.third) best = Triple(k, qi, score)
+                        }
+                    }
+                }
+                if (best != null) {
+                    val (k, qi, _) = best
+                    val idxs = (0 until count step k).toList()
+                    val dur = idxs.size * STEP_MS * k
+                    val bytes = Webp.assemble(idxs.map { frames[it][qi] }, (STEP_MS * k).toInt())
+                    onProgress(1f)
+                    return@withContext StickerResult(bytes, dur, 10f / k, QUALITIES[qi], shortened, firstFrame)
+                }
+                if (count <= 6) throw IllegalStateException("الفيديو تقيل أوي، جرب مقطع أقصر")
+                count = (count * 0.85).toInt()
+                shortened = true
+            }
+        } finally { r.release() }
+    }
+
+    /** Copy the (AAC) audio of [start,end] to an m4a file. Returns false if not possible. */
+    fun extractAudio(ctx: Context, uri: Uri, startMs: Long, endMs: Long, out: File): Boolean {
+        val ex = MediaExtractor()
+        try {
+            ex.setDataSource(ctx, uri, null)
+            var track = -1
+            for (i in 0 until ex.trackCount) {
+                val m = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue
+                if (m.startsWith("audio/")) { track = i; break }
+            }
+            if (track < 0) return false
+            val fmt = ex.getTrackFormat(track)
+            if (fmt.getString(MediaFormat.KEY_MIME) != "audio/mp4a-latm") return false
+            ex.selectTrack(track)
+            ex.seekTo(startMs * 1000, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            if (out.exists()) out.delete()
+            val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val ti = mux.addTrack(fmt)
+            mux.start()
+            val buf = ByteBuffer.allocate(1 shl 18)
+            val bi = android.media.MediaCodec.BufferInfo()
+            var wrote = 0
+            while (true) {
+                val sz = ex.readSampleData(buf, 0)
+                if (sz < 0) break
+                val t = ex.sampleTime
+                if (t > endMs * 1000) break
+                if (t >= startMs * 1000) {
+                    bi.set(0, sz, t - startMs * 1000, ex.sampleFlags)
+                    mux.writeSampleData(ti, buf, bi)
+                    wrote++
+                }
+                ex.advance()
+            }
+            mux.stop(); mux.release()
+            return wrote > 0
+        } catch (e: Exception) {
+            return false
+        } finally { ex.release() }
+    }
+}
+
+/** Builds an animated WebP from single-frame lossy WebP files. */
+object Webp {
+    private fun le32(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
+    private fun le24(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte())
+    private fun fourcc(s: String) = s.toByteArray(Charsets.US_ASCII)
+
+    private fun chunk(tag: String, payload: ByteArray): ByteArray {
+        val bos = ByteArrayOutputStream()
+        bos.write(fourcc(tag)); bos.write(le32(payload.size)); bos.write(payload)
+        if (payload.size % 2 == 1) bos.write(0)
+        return bos.toByteArray()
+    }
+
+    /** Pull the image chunks (ALPH, VP8, VP8L) out of a simple WebP file. */
+    private fun imageChunks(webp: ByteArray): ByteArray {
+        val bb = ByteBuffer.wrap(webp).order(ByteOrder.LITTLE_ENDIAN)
+        val bos = ByteArrayOutputStream()
+        var pos = 12
+        while (pos + 8 <= webp.size) {
+            val tag = String(webp, pos, 4, Charsets.US_ASCII)
+            val size = bb.getInt(pos + 4)
+            val padded = size + (size and 1)
+            if (tag == "VP8 " || tag == "VP8L" || tag == "ALPH") {
+                bos.write(webp, pos, 8 + min(padded, webp.size - pos - 8))
+            }
+            pos += 8 + padded
+        }
+        return bos.toByteArray()
+    }
+
+    fun assemble(frames: List<ByteArray>, durationMs: Int): ByteArray {
+        val body = ByteArrayOutputStream()
+        val vp8x = ByteArrayOutputStream().apply {
+            write(byteArrayOf(0x02, 0, 0, 0)) // animation flag
+            write(le24(Engine.SIZE - 1)); write(le24(Engine.SIZE - 1))
+        }.toByteArray()
+        body.write(chunk("VP8X", vp8x))
+        body.write(chunk("ANIM", byteArrayOf(0, 0, 0, 0, 0, 0))) // bg color, loop forever
+        for (fr in frames) {
+            val data = imageChunks(fr)
+            val hdr = ByteArrayOutputStream().apply {
+                write(le24(0)); write(le24(0))
+                write(le24(Engine.SIZE - 1)); write(le24(Engine.SIZE - 1))
+                write(le24(max(durationMs, 8)))
+                write(byteArrayOf(0x02)) // no blending needed, don't dispose
+            }.toByteArray()
+            body.write(chunk("ANMF", hdr + data))
+        }
+        val bodyBytes = body.toByteArray()
+        val out = ByteArrayOutputStream()
+        out.write(fourcc("RIFF")); out.write(le32(4 + bodyBytes.size)); out.write(fourcc("WEBP")); out.write(bodyBytes)
+        return out.toByteArray()
+    }
+}
