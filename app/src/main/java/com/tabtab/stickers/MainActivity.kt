@@ -512,7 +512,7 @@ fun LivePreview(
             val sd by rememberUpdatedState(snd)
             val mu by rememberUpdatedState(muted)
             DisposableEffect(uri) { onDispose { try { mpRef[0]?.release() } catch (_: Exception) {}; mpRef[0] = null; Player.stop() } }
-            LaunchedEffect(startMs) { try { mpRef[0]?.seekTo(startMs.toInt(), android.media.MediaPlayer.SEEK_CLOSEST) } catch (_: Exception) {} }
+            LaunchedEffect(startMs) { try { mpRef[0]?.seekTo(startMs, android.media.MediaPlayer.SEEK_CLOSEST) } catch (_: Exception) {} }
             LaunchedEffect(audioMode, muted) {
                 val v = if (audioMode == 0 && !muted) 1f else 0f
                 try { mpRef[0]?.setVolume(v, v) } catch (_: Exception) {}
@@ -524,7 +524,7 @@ fun LivePreview(
                     val mp = mpRef[0] ?: continue
                     try {
                         if (mp.isPlaying && mp.currentPosition >= en) {
-                            mp.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST)
+                            mp.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
                             if (am == 1 && !mu) Player.playAsset(ctx, sd.asset)
                         }
                     } catch (_: Exception) {}
@@ -543,11 +543,11 @@ fun LivePreview(
                                     mp.setOnPreparedListener {
                                         val v = if (am == 0 && !mu) 1f else 0f
                                         it.setVolume(v, v)
-                                        it.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST)
+                                        it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
                                         it.start()
                                         if (am == 1 && !mu) Player.playAsset(c, sd.asset)
                                     }
-                                    mp.setOnCompletionListener { it.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST); it.start() }
+                                    mp.setOnCompletionListener { it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST); it.start() }
                                     mp.prepareAsync()
                                     mpRef[0] = mp
                                 } catch (_: Exception) {}
