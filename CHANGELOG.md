@@ -2,7 +2,7 @@
 
 ## 0.3.4
 - New section "أصوات بشرية": 100 real human voice clips (laughs, cries, cheers, claps, etc.), all CC0 (see SOUNDS_CREDITS.md).
-- Editor sound picker now lists every library section with search (incl. "أصوات فيديوهاتي"); every row has a share button.
+- Editor sound picker now lists every library section with search (incl. "أصوات فيديوهاتي"); every row has a share button that opens the Android share sheet (WhatsApp, Telegram, any app).
 
 ## 0.3.3
 - Sound library: search box, sections (ready sounds with categories, "أصوات فيديوهاتي").

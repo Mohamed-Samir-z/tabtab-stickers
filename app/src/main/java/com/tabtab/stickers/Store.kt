@@ -99,7 +99,7 @@ object Share {
 
     fun uri(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
 
-    fun send(ctx: Context, f: File, mime: String) {
+    fun send(ctx: Context, f: File, mime: String, chooser: Boolean = false) {
         val u = uri(ctx, f)
         val i = Intent(Intent.ACTION_SEND).apply {
             type = mime
@@ -107,9 +107,11 @@ object Share {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
+            if (chooser) throw IllegalStateException()
             ctx.startActivity(Intent(i).setPackage(WA))
         } catch (e: Exception) {
             try {
+                i.clipData = android.content.ClipData.newRawUri("", u)
                 ctx.startActivity(Intent.createChooser(i, "ابعت عن طريق").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e2: Exception) {
                 Toast.makeText(ctx, "مش لاقي تطبيق أبعت بيه", Toast.LENGTH_SHORT).show()
@@ -120,7 +122,7 @@ object Share {
     fun sendFile(ctx: Context, f: File) {
         val dst = File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("sound_${f.nameWithoutExtension}.m4a")
         f.copyTo(dst, overwrite = true)
-        send(ctx, dst, "audio/mp4")
+        send(ctx, dst, "audio/mp4", chooser = true)
     }
 
     fun sendSticker(ctx: Context, id: String) {
@@ -133,13 +135,13 @@ object Share {
     fun sendAudio(ctx: Context, id: String) {
         val dst = File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("sound_$id.m4a")
         Store.audio(ctx, id).copyTo(dst, overwrite = true)
-        send(ctx, dst, "audio/mp4")
+        send(ctx, dst, "audio/mp4", chooser = true)
     }
 
     fun sendAsset(ctx: Context, asset: String) {
         val dst = File(ctx.cacheDir, "share").apply { mkdirs() }.resolve(asset.substringAfterLast('/'))
         ctx.assets.open(asset).use { i -> dst.outputStream().use { o -> i.copyTo(o) } }
-        send(ctx, dst, "audio/mp4")
+        send(ctx, dst, "audio/mp4", chooser = true)
     }
 
     fun addPackIntent(ctx: Context): Intent = Intent().apply {
