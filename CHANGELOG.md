@@ -3,6 +3,7 @@
 ## 0.3.2
 - Crop shapes: مربع / طولي / عرضي / حر; sticker is drawn into the 512x512 canvas with transparent padding, no distortion.
 - Pinch zoom + pan rewritten: page scroll is locked while fingers are on the preview, smoother and clamped (up to 6x).
+- Preview: pause/resume button stops both picture and sound; mic button (top corner) toggles sound; "صوت الفيديو" hidden for photos.
 - Photo preview fixed (shown as a normal image instead of a video surface).
 
 ## 0.3.1

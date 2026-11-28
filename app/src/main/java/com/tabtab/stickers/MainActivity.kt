@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.Image
@@ -125,7 +126,7 @@ fun App(act: MainActivity) {
 }
 
 @Composable
-fun AnimatedWebp(file: File, modifier: Modifier = Modifier, restart: Int = 0) {
+fun AnimatedWebp(file: File, modifier: Modifier = Modifier, restart: Int = 0, paused: Boolean = false) {
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         modifier = modifier,
@@ -139,6 +140,7 @@ fun AnimatedWebp(file: File, modifier: Modifier = Modifier, restart: Int = 0) {
                     (d as? AnimatedImageDrawable)?.let { it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; it.start() }
                 } catch (_: Exception) { }
             }
+            (iv.drawable as? AnimatedImageDrawable)?.let { if (paused) it.stop() else if (!it.isRunning) it.start() }
         },
     )
 }
@@ -363,17 +365,18 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                         }
                     }
                     var muted by remember { mutableStateOf(false) }
+                    var paused by remember { mutableStateOf(false) }
                     Box(
                         Modifier.fillMaxWidth(if (ar < 1f) ar else 1f).aspectRatio(ar).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(24.dp)).background(Color.Black)
                             .border(1.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     ) {
                         LivePreview(
                             uri = src!!, info = inf, startMs = range.start.toLong(), endMs = range.endInclusive.toLong(),
-                            cx = cx, cy = cy, zoom = zoom, aspect = ar, audioMode = audioMode, snd = snd, muted = muted || busy,
+                            cx = cx, cy = cy, zoom = zoom, aspect = ar, audioMode = audioMode, snd = snd, muted = muted || busy, paused = paused || busy,
                         )
                         Box(
                             Modifier.fillMaxSize().pointerInput(inf, ar) {
-                                androidx.compose.foundation.gestures.awaitEachGesture {
+                                awaitEachGesture {
                                     awaitFirstDown(requireUnconsumed = false)
                                     gesturing = true
                                     try {
@@ -396,8 +399,11 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                                 }
                             }
                         )
-                        IconButton(onClick = { muted = !muted }, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape).background(Color(0x88000000))) {
-                            Icon(if (muted) Icons.Filled.Clear else Icons.Filled.PlayArrow, "كتم", tint = if (muted) Color(0xFFFF6B6B) else Mint)
+                        IconButton(onClick = { paused = !paused }, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape).background(Color(0x88000000))) {
+                            Icon(if (paused) Icons.Filled.PlayArrow else PauseIcon, if (paused) "شغّل" else "وقّف", tint = Mint)
+                        }
+                        IconButton(onClick = { muted = !muted }, Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Color(0x88000000))) {
+                            Icon(if (muted) MicOffIcon else MicIcon, if (muted) "شغّل الصوت" else "اكتم الصوت", tint = if (muted) Color(0xFFFF6B6B) else Mint)
                         }
                     }
                     TextButton(onClick = { pickNow() }) { Text(if (mode == "image") "غيّر الصورة" else "غيّر الفيديو") }
@@ -420,7 +426,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                     // audio
                     Text("الصوت", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = audioMode == 0, enabled = inf.hasAudio, onClick = { audioMode = 0 }, label = { Text("صوت الفيديو") })
+                        if (!inf.isImage) FilterChip(selected = audioMode == 0, enabled = inf.hasAudio, onClick = { audioMode = 0 }, label = { Text("صوت الفيديو") })
                         FilterChip(selected = audioMode == 1, onClick = { audioMode = 1 }, label = { Text("من مكتبة الأصوات") })
                         FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("من غير صوت") })
                     }
@@ -554,7 +560,7 @@ fun About(onBack: () -> Unit) {
 @Composable
 fun LivePreview(
     uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, cx: Float, cy: Float, zoom: Float, aspect: Float,
-    audioMode: Int, snd: Snd, muted: Boolean,
+    audioMode: Int, snd: Snd, muted: Boolean, paused: Boolean = false,
 ) {
     val ctx = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
@@ -570,7 +576,7 @@ fun LivePreview(
             val bmp = remember(uri) { android.graphics.BitmapFactory.decodeFile(uri.path!!)?.asImageBitmap() }
             if (bmp != null) Image(bmp, null, m, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
         } else if (info.isGif) {
-            AnimatedWebp(File(uri.path!!), m)
+            AnimatedWebp(File(uri.path!!), m, 0, paused)
         } else {
             val mpRef = remember(uri) { arrayOfNulls<android.media.MediaPlayer>(1) }
             val st by rememberUpdatedState(startMs)
@@ -578,6 +584,14 @@ fun LivePreview(
             val am by rememberUpdatedState(audioMode)
             val sd by rememberUpdatedState(snd)
             val mu by rememberUpdatedState(muted)
+            val pz by rememberUpdatedState(paused)
+            LaunchedEffect(paused) {
+                try {
+                    val mp = mpRef[0]
+                    if (paused) { mp?.pause(); Player.stop() }
+                    else { mp?.start(); if (am == 1 && !mu) Player.playAsset(ctx, sd.asset) }
+                } catch (_: Exception) {}
+            }
             DisposableEffect(uri) { onDispose { try { mpRef[0]?.release() } catch (_: Exception) {}; mpRef[0] = null; Player.stop() } }
             LaunchedEffect(startMs) { try { mpRef[0]?.seekTo(startMs, android.media.MediaPlayer.SEEK_CLOSEST) } catch (_: Exception) {} }
             LaunchedEffect(audioMode, muted) {
@@ -590,7 +604,7 @@ fun LivePreview(
                     delay(40)
                     val mp = mpRef[0] ?: continue
                     try {
-                        if (mp.isPlaying && mp.currentPosition >= en) {
+                        if (!pz && mp.isPlaying && mp.currentPosition >= en) {
                             mp.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
                             if (am == 1 && !mu) Player.playAsset(ctx, sd.asset)
                         }
@@ -611,8 +625,7 @@ fun LivePreview(
                                         val v = if (am == 0 && !mu) 1f else 0f
                                         it.setVolume(v, v)
                                         it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
-                                        it.start()
-                                        if (am == 1 && !mu) Player.playAsset(c, sd.asset)
+                                        if (!pz) { it.start(); if (am == 1 && !mu) Player.playAsset(c, sd.asset) }
                                     }
                                     mp.setOnCompletionListener { it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST); it.start() }
                                     mp.prepareAsync()
