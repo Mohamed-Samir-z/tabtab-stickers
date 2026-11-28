@@ -261,6 +261,9 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
     var audioNote by remember { mutableStateOf<String?>(null) }
     var audioFile by remember { mutableStateOf<File?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableFloatStateOf(0f) }
+    var showGuide by remember { mutableStateOf(false) }
     val previewFile = remember { File(ctx.cacheDir, "preview.webp") }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -282,6 +285,23 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
         }
     }
 
+    if (showGuide) AlertDialog(
+        onDismissRequest = { showGuide = false },
+        containerColor = Surf,
+        title = { Text("الفيديو جاهز في المعرض ✅") },
+        text = {
+            Text("1) في واتساب افتح أي شات واضغط على أيقونة الستيكر.\n2) دوس «إنشاء ملصق» (Create sticker).\n3) اختار الفيديو من المعرض (مجلد Tabtab Stickers، أحدث واحد).\n4) دوس زرار الصوت فوق واختار صوت الفيديو الأصلي.\n5) ابعت. الصوت بيظهر بعلامة صغيرة والمستلم يدوس عليها يسمعه.\n\nلازم واتساب يكون محدّث والميزة ظاهرة عندك.")
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                showGuide = false
+                val i = ctx.packageManager.getLaunchIntentForPackage("com.whatsapp")
+                if (i != null) ctx.startActivity(i) else Toast.makeText(ctx, "واتساب مش متثبت", Toast.LENGTH_SHORT).show()
+            }) { Text("افتح واتساب") }
+        },
+        dismissButton = { TextButton(onClick = { showGuide = false }) { Text("لاحقاً") } },
+    )
+
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "رجوع") }
@@ -301,6 +321,31 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                 )
                 if (res.shortened) Text("⚠️ الفيديو كان تقيل، فقصيت جزء من آخره عشان يدخل في حد واتساب.", color = Accent, fontSize = 13.sp)
                 audioNote?.let { Text(it, color = if (audioFile != null) Mint else Accent, fontSize = 13.sp) }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("عاوز الستيكر بصوت حقيقي (علامة الصوت)؟", fontWeight = FontWeight.Bold)
+                    Text("واتساب نفسه هو اللي بيعمل ستيكر الصوت. هجهزلك الفيديو مقصوص ومربع بصوته في المعرض وأفتحلك واتساب.", color = Muted, fontSize = 12.sp)
+                    Button(
+                        enabled = !exporting && info?.isGif != true,
+                        onClick = {
+                            val u = src ?: return@Button; val inf = info ?: return@Button
+                            exporting = true; exportProgress = 0f; error = null
+                            scope.launch {
+                                try {
+                                    val tmp = File(ctx.cacheDir, "wa_export.mp4")
+                                    VideoExport.export(ctx, u, inf, range.start.toLong(), range.endInclusive.toLong(), Crop(cx, cy, zoom), audioMode == 0, tmp) { exportProgress = it }
+                                    val saved = VideoExport.saveToGallery(ctx, tmp)
+                                    if (saved == null) error = "حفظ الفيديو محتاج أندرويد 10 أو أحدث"
+                                    else showGuide = true
+                                } catch (ex: kotlinx.coroutines.CancellationException) { throw ex
+                                } catch (ex: Exception) { error = "معرفتش أجهز الفيديو: " + (ex.message ?: "") }
+                                exporting = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                    ) { Text(if (exporting) "بجهز الفيديو... ${(exportProgress * 100).toInt()}%" else "جهّز الفيديو وافتح واتساب") }
+                    if (info?.isGif == true) Text("ده GIF ومفيهوش صوت، الخطوة دي للفيديو بس.", color = Accent, fontSize = 12.sp)
+                    if (audioMode == 1) Text("الصوت المختار من المكتبة مش هيدخل في الفيديو. هتختاره من أصوات واتساب الجاهزة جوه شاشة الستيكر.", color = Accent, fontSize = 12.sp)
+                }
                 audioFile?.let { af -> OutlinedButton(onClick = { Player.playFile(af.path) }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("اسمع الصوت") } }
             } else {
                 // ---- setup ----
@@ -482,7 +527,7 @@ fun About(onBack: () -> Unit) {
                 onClick = { open(DEV_CARD) },
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
             ) { Icon(Icons.Filled.Person, null); Spacer(Modifier.width(8.dp)); Text("كارت التواصل بتاعه") }
-            Text("الإصدار 0.3", color = Muted, fontSize = 12.sp)
+            Text("الإصدار 0.4", color = Muted, fontSize = 12.sp)
         }
     }
 }
