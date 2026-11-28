@@ -141,6 +141,8 @@ object Engine {
                 count = (count * 0.85).toInt()
                 shortened = true
             }
+            @Suppress("UNREACHABLE_CODE")
+            error("unreachable")
         } finally { r.release() }
     }
 
