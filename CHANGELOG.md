@@ -20,3 +20,4 @@
 - Faster build: frames extracted in 4 parallel workers, 12.5 fps base, 5 quality levels; progress shows real percentage, with a cancel button.
 - Smoother output: keeps 12.5 fps whenever it fits under 500 KB at quality 30 or better, before dropping to 6 fps.
 - About screen ("عن التطبيق"): "من تطوير الباشمهندس محمد سمير", WhatsApp button (wa.me with a prefilled message) and contact-card button.
+- Sticker card: one-tap send-sound button on every sticker that has audio; "ستيكر + صوت" flow (sends the sound first, then he picks the sticker in WhatsApp). The sticker itself has no sound: this is a WhatsApp pack limit.

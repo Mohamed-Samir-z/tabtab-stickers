@@ -175,9 +175,9 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
                             Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(CardC).clickable { selected = s }) {
                                 AnimatedWebp(Store.webp(ctx, s.id), Modifier.fillMaxSize().padding(4.dp))
                                 if (s.hasAudio) Box(
-                                    Modifier.align(Alignment.BottomStart).padding(6.dp).size(24.dp).clip(CircleShape).background(Mint),
+                                    Modifier.align(Alignment.BottomStart).padding(6.dp).size(32.dp).clip(CircleShape).background(Mint).clickable { Share.sendAudio(ctx, s.id) },
                                     contentAlignment = Alignment.Center
-                                ) { Icon(Icons.Filled.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(16.dp)) }
+                                ) { Icon(Icons.Filled.Send, "ابعت الصوت", tint = Color.Black, modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }
@@ -226,6 +226,11 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
                     if (s.hasAudio) {
                         TextButton(onClick = { Player.playFile(Store.audio(ctx, s.id).path) }) { Text("اسمع الصوت") }
                         TextButton(onClick = { Share.sendAudio(ctx, s.id) }) { Text("ابعت الصوت (رسالة منفصلة)") }
+                        TextButton(onClick = {
+                            Toast.makeText(ctx, "ابعت الصوت دلوقتي، وبعدين افتح نفس الشات وابعت الستيكر من ستيكرات واتساب > طبطب ستيكرز", Toast.LENGTH_LONG).show()
+                            Share.sendAudio(ctx, s.id)
+                        }) { Text("ستيكر + صوت (الصوت الأول، بعده الستيكر)") }
+                        Text("الستيكر نفسه مفيهوش صوت (واتساب مبيدعمش ده في الباكات)، فالصوت بيتبعت رسالة منفصلة جنب الستيكر.", color = Muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = { onDelete(s); selected = null }) { Text("احذف", color = Color(0xFFFF6B6B)) }
                 }

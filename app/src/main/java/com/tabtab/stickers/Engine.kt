@@ -12,6 +12,9 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -120,16 +123,16 @@ object Engine {
             val firstRef = java.util.concurrent.atomic.AtomicReference<Bitmap?>(null)
             val done = java.util.concurrent.atomic.AtomicInteger(0)
             val workers = if (info.isGif) 1 else 4
-            kotlinx.coroutines.coroutineScope {
+            coroutineScope {
                 (0 until workers).map { w ->
-                    kotlinx.coroutines.async {
+                    async {
                         val rr = MediaMetadataRetriever()
                         if (!info.isGif) rr.setDataSource(ctx, uri)
                         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
                         try {
                             var i = w
                             while (i < n) {
-                                kotlinx.coroutines.ensureActive()
+                                ensureActive()
                                 val t = startMs + i * STEP_MS
                                 val src = if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
                                 else rr.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
