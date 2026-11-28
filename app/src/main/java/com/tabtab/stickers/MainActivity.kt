@@ -322,32 +322,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                 if (res.shortened) Text("⚠️ الفيديو كان تقيل، فقصيت جزء من آخره عشان يدخل في حد واتساب.", color = Accent, fontSize = 13.sp)
                 audioNote?.let { Text(it, color = if (audioFile != null) Mint else Accent, fontSize = 13.sp) }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("فيديو بصوت (شغال دلوقتي)", fontWeight = FontWeight.Bold)
-                    Text("بيوصل في الشات فيديو قصير مربع بصوته، تدوس عليه يشتغل بالصوت. مش ستيكر، بس ده أقرب حاجة متاحة من غير ميزة واتساب الجديدة.", color = Muted, fontSize = 12.sp)
-                    Button(
-                        enabled = !exporting && info?.isGif != true,
-                        onClick = {
-                            val u = src ?: return@Button; val inf = info ?: return@Button
-                            exporting = true; exportProgress = 0f; error = null
-                            scope.launch {
-                                try {
-                                    val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
-                                    val out = File(dir, "tabtab_video.mp4")
-                                    VideoExport.export(ctx, u, inf, range.start.toLong(), range.endInclusive.toLong(), Crop(cx, cy, zoom), audioMode == 0, out) { exportProgress = it }
-                                    Share.send(ctx, out, "video/mp4")
-                                } catch (ex: kotlinx.coroutines.CancellationException) { throw ex
-                                } catch (ex: Exception) { error = "معرفتش أجهز الفيديو: " + (ex.message ?: "") }
-                                exporting = false
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                    ) { Text(if (exporting) "بجهز الفيديو... ${(exportProgress * 100).toInt()}%" else "ابعت فيديو بصوت") }
-                    if (info?.isGif == true) Text("ده GIF ومفيهوش صوت.", color = Accent, fontSize = 12.sp)
-                    if (audioMode == 2) Text("الصوت مكتوم، الفيديو هيتبعت من غير صوت.", color = Accent, fontSize = 12.sp)
-                    if (audioMode == 1) Text("صوت المكتبة مش بيدخل في الفيديو؛ هيتبعت بصوت الفيديو الأصلي لو موجود.", color = Accent, fontSize = 12.sp)
-                }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ستيكر بصوت حقيقي (لما الميزة تظهر عندك)", fontWeight = FontWeight.Bold)
+                    Text("عاوز الستيكر بصوت حقيقي (علامة الصوت)؟", fontWeight = FontWeight.Bold)
                     Text("واتساب نفسه هو اللي بيعمل ستيكر الصوت. هجهزلك الفيديو مقصوص ومربع بصوته في المعرض وأفتحلك واتساب.", color = Muted, fontSize = 12.sp)
                     Button(
                         enabled = !exporting && info?.isGif != true,
@@ -367,7 +342,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                             }
                         },
                         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-                    ) { Text(if (exporting) "بجهز الفيديو... ${(exportProgress * 100).toInt()}%" else "جهّز الفيديو في المعرض (دليل ستيكر واتساب)") }
+                    ) { Text(if (exporting) "بجهز الفيديو... ${(exportProgress * 100).toInt()}%" else "جهّز الفيديو وافتح واتساب") }
                     if (info?.isGif == true) Text("ده GIF ومفيهوش صوت، الخطوة دي للفيديو بس.", color = Accent, fontSize = 12.sp)
                     if (audioMode == 1) Text("الصوت المختار من المكتبة مش هيدخل في الفيديو. هتختاره من أصوات واتساب الجاهزة جوه شاشة الستيكر.", color = Accent, fontSize = 12.sp)
                 }

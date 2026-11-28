@@ -1,6 +1,3 @@
-## 0.5
-- One-tap "ابعت فيديو بصوت": exports trimmed square MP4 with audio and shares straight to WhatsApp (no gallery steps). Creator guide kept as secondary.
-
 # Changelog
 
 ## 0.1 (first build)
