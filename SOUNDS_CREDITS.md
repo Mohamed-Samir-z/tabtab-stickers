@@ -1,0 +1,103 @@
+# Human voice sounds (CC0, from Freesound)
+All clips below were checked to carry the Creative Commons 0 (public domain) license on their Freesound page.
+
+- ضحك 1 (h000): Child_laughing_1.wav by Teumova | https://freesound.org/people/Teumova/sounds/439666/ | CC0 1.0
+- ضحك 2 (h001): Kyrrah's Laugh.wav by kwhite98 | https://freesound.org/people/kwhite98/sounds/389594/ | CC0 1.0
+- ضحك 3 (h002): Yea Right Short Laugh Low Quality by qubodup | https://freesound.org/people/qubodup/sounds/857085/ | CC0 1.0
+- ضحك 4 (h003): Joker Laugh 1 by BrainClaim | https://freesound.org/people/BrainClaim/sounds/427574/ | CC0 1.0
+- ضحكة خفيفة 1 (h004): giggle4.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/235165/ | CC0 1.0
+- ضحكة خفيفة 2 (h005): Baby giggling.wav by a_lalani | https://freesound.org/people/a_lalani/sounds/121103/ | CC0 1.0
+- ضحكة خفيفة 3 (h006): giggle.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/235168/ | CC0 1.0
+- ضحكة خفيفة 4 (h007): muffled giggle by theorganwizardpony | https://freesound.org/people/theorganwizardpony/sounds/410572/ | CC0 1.0
+- ضحكة شريرة 1 (h008): evil laugh2.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/343987/ | CC0 1.0
+- ضحكة شريرة 2 (h009): 14-evil laugh.wav by tilano408 | https://freesound.org/people/tilano408/sounds/445639/ | CC0 1.0
+- ضحكة شريرة 3 (h010): Evil_Laugh.flac by fortnight | https://freesound.org/people/fortnight/sounds/258017/ | CC0 1.0
+- ضحكة شريرة 4 (h011): Gremlin Laughing - Evil Creature by el_boss | https://freesound.org/people/el_boss/sounds/650615/ | CC0 1.0
+- عياط 1 (h012): Crying baby 2 by MBPL | https://freesound.org/people/MBPL/sounds/668793/ | CC0 1.0
+- عياط 2 (h013): Bluey Crying Sound Effect by Mastersoundboy2005 | https://freesound.org/people/Mastersoundboy2005/sounds/763349/ | CC0 1.0
+- عياط 3 (h014): GnomeCry4.wav by huw2k8 | https://freesound.org/people/huw2k8/sounds/646972/ | CC0 1.0
+- عياط 4 (h015): crazy crying.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/344030/ | CC0 1.0
+- صرخة 1 (h016): Glitchy Robot Scream - 6.wav by Creat142100 | https://freesound.org/people/Creat142100/sounds/518773/ | CC0 1.0
+- صرخة 2 (h017): Girl Screaming_01.wav by tomattka | https://freesound.org/people/tomattka/sounds/400183/ | CC0 1.0
+- صرخة 3 (h018): JirkaScream by Kalibrk | https://freesound.org/people/Kalibrk/sounds/339309/ | CC0 1.0
+- صرخة 4 (h019): Gurgled Scream by jacksonacademyashmore | https://freesound.org/people/jacksonacademyashmore/sounds/402861/ | CC0 1.0
+- شهقة 1 (h020): Crowd gasp.wav by RadioCounseling | https://freesound.org/people/RadioCounseling/sounds/635110/ | CC0 1.0
+- شهقة 2 (h021): GaspM.ogg by egomassive | https://freesound.org/people/egomassive/sounds/536757/ | CC0 1.0
+- شهقة 3 (h022): CRWDReac_Crowd Gasping In Surprise, Voiced 02_ShaneVincent_GSC24_MSDEC-MKH435-Spirit.wav by ShangusBurger | https://freesound.org/people/ShangusBurger/sounds/764211/ | CC0 1.0
+- شهقة 4 (h023): CRWDReac_Crowd Gasping In Surprise, Voiced 02_ShaneVincent_GSC24_FUMA-AmbeoVR.wav by ShangusBurger | https://freesound.org/people/ShangusBurger/sounds/764102/ | CC0 1.0
+- هتاف 1 (h024): Crowd Cheer 1 by Krizin | https://freesound.org/people/Krizin/sounds/651643/ | CC0 1.0
+- هتاف 2 (h025): CROWD_HUMN_REACTION_Golf_Fan_Cheer_Shout_ Opac_02312-1.wav by LoganACountry | https://freesound.org/people/LoganACountry/sounds/621287/ | CC0 1.0
+- هتاف 3 (h026): CRWDCheer_Short Affirmative Cheer_ShaneVincent_GSC24_FUMA-AmbeoVR.wav by ShangusBurger | https://freesound.org/people/ShangusBurger/sounds/764056/ | CC0 1.0
+- هتاف 4 (h027): CRWDCheer_Short Affirmative Cheer_ShaneVincent_GSC24_MSDEC-MKH435-Spirit.wav by ShangusBurger | https://freesound.org/people/ShangusBurger/sounds/764165/ | CC0 1.0
+- تصفيق 1 (h028): R02-13-Group Applause.wav by craigsmith | https://freesound.org/people/craigsmith/sounds/480686/ | CC0 1.0
+- تصفيق 2 (h029): applause004.mp3 by tec_studio | https://freesound.org/people/tec_studio/sounds/361549/ | CC0 1.0
+- تصفيق 3 (h030): hit series with distant applause.aiff by SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/109743/ | CC0 1.0
+- تصفيق 4 (h031): Applause 19 by Sadiquecat | https://freesound.org/people/Sadiquecat/sounds/806763/ | CC0 1.0
+- تصفيقة 1 (h032): HandClap1.wav by Landau00 | https://freesound.org/people/Landau00/sounds/463687/ | CC0 1.0
+- تصفيقة 2 (h033): [Drums] Unsliced Live Claps by waveplaySFX | https://freesound.org/people/waveplaySFX/sounds/554868/ | CC0 1.0
+- تصفيقة 3 (h034): Clap-8.wav by Sorinious_Genious | https://freesound.org/people/Sorinious_Genious/sounds/561120/ | CC0 1.0
+- تصفيقة 4 (h035): Clap 5.wav by Sorinious_Genious | https://freesound.org/people/Sorinious_Genious/sounds/561093/ | CC0 1.0
+- هوووو 1 (h036): Best Boo.wav by BaDoink | https://freesound.org/people/BaDoink/sounds/570467/ | CC0 1.0
+- هوووو 2 (h037): Boo 5 only a couple people.wav by jayfrosting | https://freesound.org/people/jayfrosting/sounds/333393/ | CC0 1.0
+- هوووو 3 (h038): BOO AND LAUGH.wav by metrostock99 | https://freesound.org/people/metrostock99/sounds/540686/ | CC0 1.0
+- هوووو 4 (h039): Voice_Crowd_Small_Expression_Boo_Stereo by Nox_Sound | https://freesound.org/people/Nox_Sound/sounds/752707/ | CC0 1.0
+- تنهيدة 1 (h040): Sighs2_ses1.wav by freesound | https://freesound.org/people/freesound/sounds/25281/ | CC0 1.0
+- تنهيدة 2 (h041): Sigh_FFS.wav by metricator | https://freesound.org/people/metricator/sounds/687027/ | CC0 1.0
+- تنهيدة 3 (h042): sigh of contentment.ogg by kariohlsen | https://freesound.org/people/kariohlsen/sounds/581219/ | CC0 1.0
+- تنهيدة 4 (h043): Sighing.wav by 1475061 | https://freesound.org/people/1475061/sounds/411068/ | CC0 1.0
+- كحة 1 (h044): Strong Double Cough by qubodup | https://freesound.org/people/qubodup/sounds/743360/ | CC0 1.0
+- كحة 2 (h045): Cough (3) by OwlStorm | https://freesound.org/people/OwlStorm/sounds/151217/ | CC0 1.0
+- كحة 3 (h046): tos3(16.01.2009).ogg by aneolus | https://freesound.org/people/aneolus/sounds/87796/ | CC0 1.0
+- كحة 4 (h047): 20- cough.wav by tilano408 | https://freesound.org/people/tilano408/sounds/445646/ | CC0 1.0
+- عطسة 1 (h048): Kitten Sneeze by toby_spin | https://freesound.org/people/toby_spin/sounds/877399/ | CC0 1.0
+- عطسة 2 (h049): Sneeze Shot by unfa | https://freesound.org/people/unfa/sounds/185415/ | CC0 1.0
+- عطسة 3 (h050): Sneeze 01.aiff by SoundCollectah | https://freesound.org/people/SoundCollectah/sounds/167642/ | CC0 1.0
+- عطسة 4 (h051): sound - sneeze - homemade.wav by buzzatsea | https://freesound.org/people/buzzatsea/sounds/431212/ | CC0 1.0
+- بوسة 1 (h052): Rapid Kiss by Riaology | https://freesound.org/people/Riaology/sounds/722770/ | CC0 1.0
+- بوسة 2 (h053): NPX Male Wet Kiss 3.wav by noahpardo | https://freesound.org/people/noahpardo/sounds/352345/ | CC0 1.0
+- بوسة 3 (h054): a simple kiss by pbimal | https://freesound.org/people/pbimal/sounds/845840/ | CC0 1.0
+- بوسة 4 (h055): Kiss 13.wav by deleted_user_2104797 | https://freesound.org/people/deleted_user_2104797/sounds/166152/ | CC0 1.0
+- واو 1 (h056): ARP Odyssey "wow" by eon_polyphonic | https://freesound.org/people/eon_polyphonic/sounds/152319/ | CC0 1.0
+- واو 2 (h057): Terrific Monstrous Wow (Musical) by NicknameLarry | https://freesound.org/people/NicknameLarry/sounds/494386/ | CC0 1.0
+- واو 3 (h058): wow.wav by hy96 | https://freesound.org/people/hy96/sounds/48183/ | CC0 1.0
+- واو 4 (h059): wow_easy.wav by RichieMcMullen | https://freesound.org/people/RichieMcMullen/sounds/386816/ | CC0 1.0
+- تثاؤب 1 (h060): Yawn 2 by OwlStorm | https://freesound.org/people/OwlStorm/sounds/151239/ | CC0 1.0
+- تثاؤب 2 (h061): Female_Great_Dane_Yawn2.wav by tnorr6969 | https://freesound.org/people/tnorr6969/sounds/511188/ | CC0 1.0
+- تثاؤب 3 (h062): YAWN 1 by ThatMisfit | https://freesound.org/people/ThatMisfit/sounds/388774/ | CC0 1.0
+- تثاؤب 4 (h063): Yawning by 9voltfan | https://freesound.org/people/9voltfan/sounds/736452/ | CC0 1.0
+- صفير 1 (h064): "Coach" Whistle.aiff by connersaw8 | https://freesound.org/people/connersaw8/sounds/161662/ | CC0 1.0
+- صفير 2 (h065): Whistle Project 1.wav by MacSounds1 | https://freesound.org/people/MacSounds1/sounds/197975/ | CC0 1.0
+- صفير 3 (h066): Wolf Whistle by OwlStorm | https://freesound.org/people/OwlStorm/sounds/320150/ | CC0 1.0
+- صفير 4 (h067): death whistle9 by Alpaca_Audio | https://freesound.org/people/Alpaca_Audio/sounds/876650/ | CC0 1.0
+- همم 1 (h068): Hmm reflexion male voice thinking by daalvinz | https://freesound.org/people/daalvinz/sounds/394231/ | CC0 1.0
+- همم 2 (h069): hmmmm by DAN2008 | https://freesound.org/people/DAN2008/sounds/165011/ | CC0 1.0
+- همم 3 (h070): (Czech) Google TTS Reaction 2 by moodyfingers | https://freesound.org/people/moodyfingers/sounds/829293/ | CC0 1.0
+- همم 4 (h071): VA FR - Mom - Pack rapide - Onomatopées - Hmm (pensif)- NT5 by Sadiquecat | https://freesound.org/people/Sadiquecat/sounds/874439/ | CC0 1.0
+- ايوه 1 (h072): yeah.wav by jburunet | https://freesound.org/people/jburunet/sounds/509407/ | CC0 1.0
+- ايوه 2 (h073): yeah.wav by hfornazari | https://freesound.org/people/hfornazari/sounds/628182/ | CC0 1.0
+- ايوه 3 (h074): _yeah_.wav by juliandmc4 | https://freesound.org/people/juliandmc4/sounds/443539/ | CC0 1.0
+- ايوه 4 (h075): Yeah! by druki | https://freesound.org/people/druki/sounds/320739/ | CC0 1.0
+- لا 1 (h076): New Recording 8.m4a by Moorejonathan304 | https://freesound.org/people/Moorejonathan304/sounds/533866/ | CC0 1.0
+- لا 2 (h077): do not play me!!! 😡.aiff by ChunaawChika09 | https://freesound.org/people/ChunaawChika09/sounds/581744/ | CC0 1.0
+- لا 3 (h078): Caída - Movida Basurero.wav by Duv22 | https://freesound.org/people/Duv22/sounds/368277/ | CC0 1.0
+- لا 4 (h079): neinei.wav by hafdisgitar | https://freesound.org/people/hafdisgitar/sounds/202240/ | CC0 1.0
+- كلام عربي 1 (h080): Wishing a happy year to Freesound - In Arabic by Sadiquecat | https://freesound.org/people/Sadiquecat/sounds/810317/ | CC0 1.0
+- كلام عربي 2 (h081): guitar loop arabic c scale 111bpm by h3rb4 | https://freesound.org/people/h3rb4/sounds/684851/ | CC0 1.0
+- كلام عربي 3 (h082): Arabic dance 2020.wav by nemaavla | https://freesound.org/people/nemaavla/sounds/507872/ | CC0 1.0
+- كلام عربي 4 (h083): ztha-sisme by Zulhusnayain | https://freesound.org/people/Zulhusnayain/sounds/815738/ | CC0 1.0
+- آخ 1 (h084): ouch.wav by hfornazari | https://freesound.org/people/hfornazari/sounds/628183/ | CC0 1.0
+- آخ 2 (h085): hit_ouch.wav by zeteny_zpx | https://freesound.org/people/zeteny_zpx/sounds/474557/ | CC0 1.0
+- آخ 3 (h086): OuchNoise.m4a by haydenswift_1030 | https://freesound.org/people/haydenswift_1030/sounds/508389/ | CC0 1.0
+- آخ 4 (h087): "Ouch!!" sound effects (free to use) by DontCallMeTwinky | https://freesound.org/people/DontCallMeTwinky/sounds/877615/ | CC0 1.0
+- هاي 1 (h088): furbish - hey i'm very happy.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/324828/ | CC0 1.0
+- هاي 2 (h089): furbish - hey i see you.wav by Reitanna | https://freesound.org/people/Reitanna/sounds/324829/ | CC0 1.0
+- هاي 3 (h090): Toddler hey.WAV by esperar | https://freesound.org/people/esperar/sounds/170786/ | CC0 1.0
+- هاي 4 (h091): hey monstruo.wav by mariana045 | https://freesound.org/people/mariana045/sounds/409225/ | CC0 1.0
+- اوبس 1 (h092): High Pitch Oops.wav by travississimo | https://freesound.org/people/travississimo/sounds/457341/ | CC0 1.0
+- اوبس 2 (h093): “Ups” robot 1.wav by mialena24 | https://freesound.org/people/mialena24/sounds/364336/ | CC0 1.0
+- اوبس 3 (h094): Nat 1.mp3 by SnowFightStudios | https://freesound.org/people/SnowFightStudios/sounds/643787/ | CC0 1.0
+- اوبس 4 (h095): Accidental_Kicked_Door.wav by Brokenphono | https://freesound.org/people/Brokenphono/sounds/344144/ | CC0 1.0
+- ياي 1 (h096): yay.mp3 by zut50 | https://freesound.org/people/zut50/sounds/162395/ | CC0 1.0
+- ياي 2 (h097): Yay Yay Yay by qubodup | https://freesound.org/people/qubodup/sounds/848422/ | CC0 1.0
+- ياي 3 (h098): yay.wav by Higgs01 | https://freesound.org/people/Higgs01/sounds/428156/ | CC0 1.0
+- ياي 4 (h099): "yay" by rabeladdie | https://freesound.org/people/rabeladdie/sounds/828064/ | CC0 1.0

@@ -2,6 +2,7 @@ package com.tabtab.stickers
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -47,6 +48,7 @@ object MySounds {
 
 const val SEC_EG = "الميمز المصرية"
 const val SEC_WORLD = "ميمز تانية"
+const val SEC_HUMAN = "أصوات بشرية"
 const val SEC_READY = "أصوات جاهزة"
 const val SEC_MY = "أصوات فيديوهاتي"
 
@@ -55,18 +57,19 @@ private fun extra(ctx: Context): List<LibItem> = try {
     val arr = JSONArray(ctx.assets.open("msounds/index.json").bufferedReader().use { it.readText() })
     (0 until arr.length()).map {
         val o = arr.getJSONObject(it)
-        val sec = if (o.getString("s") == "eg") SEC_EG else SEC_WORLD
-        LibItem(o.getString("n"), if (sec == SEC_EG) "🇪🇬" else "😜", sec, "", "msounds/${o.getString("s")}/${o.getString("f")}.m4a", null)
+        val sk = o.getString("s")
+        val sec = when (sk) { "eg" -> SEC_EG; "human" -> SEC_HUMAN; else -> SEC_WORLD }
+        LibItem(o.getString("n"), o.optString("e", if (sec == SEC_EG) "🇪🇬" else "😜"), sec, "", "msounds/$sk/${o.getString("f")}.m4a", null)
     }
 } catch (e: Exception) { emptyList() }
 
 @Composable
-fun SoundLibrary() {
+fun SoundLibrary(selected: LibItem? = null, onPick: ((LibItem) -> Unit)? = null) {
     val ctx = LocalContext.current
     val base = remember { extra(ctx) + SOUNDS.map { LibItem(it.name, it.emoji, SEC_READY, it.cat, it.asset, null) } }
     var refresh by remember { mutableIntStateOf(0) }
     val mine = remember(refresh) { MySounds.list(ctx) }
-    val sections = remember(base) { listOf(SEC_EG, SEC_WORLD, SEC_READY, SEC_MY).filter { s -> s == SEC_MY || base.any { it.section == s } } }
+    val sections = remember(base) { listOf(SEC_EG, SEC_WORLD, SEC_HUMAN, SEC_READY, SEC_MY).filter { s -> s == SEC_MY || base.any { it.section == s } } }
     var sec by remember { mutableStateOf(sections.first()) }
     var cat by remember { mutableStateOf("الكل") }
     var q by remember { mutableStateOf("") }
@@ -96,13 +99,19 @@ fun SoundLibrary() {
         )
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { (it.asset ?: it.file!!.path) }) { s ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22252E)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val isSel = selected != null && selected.asset == s.asset && selected.file == s.file
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (isSel) Color(0xFF3A3322) else Color(0xFF22252E))
+                        .clickable(enabled = onPick != null) { onPick?.invoke(s); Player.playItem(ctx, s) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(s.emoji, fontSize = 22.sp)
                     Spacer(Modifier.width(10.dp))
                     Text(s.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 2)
-                    IconButton(onClick = { if (s.asset != null) Player.playAsset(ctx, s.asset) else Player.playFile(s.file!!.path) }, Modifier.size(38.dp)) { Icon(Icons.Filled.PlayArrow, "شغل", tint = Color(0xFF5CE1B9)) }
+                    IconButton(onClick = { Player.playItem(ctx, s) }, Modifier.size(38.dp)) { Icon(Icons.Filled.PlayArrow, "شغل", tint = Color(0xFF5CE1B9)) }
                     IconButton(onClick = { if (s.asset != null) Share.sendAsset(ctx, s.asset) else Share.sendFile(ctx, s.file!!) }, Modifier.size(38.dp)) { Icon(Icons.Filled.Share, "ابعت", tint = Color(0xFFFFB84D)) }
-                    if (s.file != null) IconButton(onClick = { s.file.delete(); refresh++ }, Modifier.size(38.dp)) { Icon(Icons.Filled.Delete, "احذف", tint = Color(0xFFFF6B6B)) }
+                    if (s.file != null && onPick == null) IconButton(onClick = { s.file.delete(); refresh++ }, Modifier.size(38.dp)) { Icon(Icons.Filled.Delete, "احذف", tint = Color(0xFFFF6B6B)) }
                 }
             }
         }

@@ -71,6 +71,8 @@ val SOUNDS = listOf(
 )
 
 object Player {
+    fun playItem(ctx: Context, it: LibItem) { if (it.asset != null) playAsset(ctx, it.asset) else if (it.file != null) playFile(it.file.path) }
+
     private var mp: MediaPlayer? = null
     fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null }
 

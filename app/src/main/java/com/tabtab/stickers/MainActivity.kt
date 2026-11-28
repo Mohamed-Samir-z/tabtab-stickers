@@ -251,7 +251,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
     var cx by remember { mutableFloatStateOf(0.5f) }
     var cy by remember { mutableFloatStateOf(0.5f) }
     var audioMode by remember { mutableIntStateOf(0) } // 0 video audio, 1 app sound, 2 none
-    var snd by remember { mutableStateOf(SOUNDS.first()) }
+    var snd by remember { mutableStateOf(SOUNDS.first().let { LibItem(it.name, it.emoji, SEC_READY, it.cat, it.asset, null) }) }
     var emoji by remember { mutableStateOf("😂") }
     var caption by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -409,14 +409,9 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                         if (inf.isImage) FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("صورة فقط") }) else FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("من غير صوت") })
                     }
                     if (audioMode == 1) {
-                        var eCat by remember { mutableStateOf(SOUND_CATS.first()) }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SOUND_CATS.forEach { c -> FilterChip(selected = eCat == c, onClick = { eCat = c }, label = { Text(c) }) }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SOUNDS.filter { it.cat == eCat }.forEach { s ->
-                                FilterChip(selected = snd == s, onClick = { snd = s; Player.playAsset(ctx, s.asset) }, label = { Text("${s.emoji} ${s.name}") })
-                            }
+                        Text("اختار الصوت: ${snd.emoji} ${snd.name}", color = Mint, fontSize = 13.sp)
+                        Box(Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(16.dp)).background(Surf)) {
+                            SoundLibrary(selected = snd, onPick = { snd = it })
                         }
                     }
                     OutlinedTextField(
@@ -476,7 +471,7 @@ fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
                                             try { MySounds.save(ctx, out) } catch (_: Exception) {}
                                         } else audioNote = "مقدرتش أطلّع صوت الفيديو ده (نوعه مش مدعوم). الستيكر هيتحفظ من غير صوت."
                                         1 -> {
-                                            ctx.assets.open(snd.asset).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                                            (if (snd.asset != null) ctx.assets.open(snd.asset!!) else snd.file!!.inputStream()).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                                             audioFile = out; audioNote = "الصوت: ${snd.name}."
                                         }
                                     }
@@ -539,7 +534,7 @@ fun About(onBack: () -> Unit) {
 @Composable
 fun LivePreview(
     uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, cx: Float, cy: Float, zoom: Float, aspect: Float,
-    audioMode: Int, snd: Snd, muted: Boolean, paused: Boolean = false,
+    audioMode: Int, snd: LibItem, muted: Boolean, paused: Boolean = false,
 ) {
     val ctx = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
@@ -568,7 +563,7 @@ fun LivePreview(
                 try {
                     val mp = mpRef[0]
                     if (paused) { mp?.pause(); Player.stop() }
-                    else { mp?.start(); if (am == 1 && !mu) Player.playAsset(ctx, sd.asset) }
+                    else { mp?.start(); if (am == 1 && !mu) Player.playItem(ctx, sd) }
                 } catch (_: Exception) {}
             }
             DisposableEffect(uri) { onDispose { try { mpRef[0]?.release() } catch (_: Exception) {}; mpRef[0] = null; Player.stop() } }
@@ -585,7 +580,7 @@ fun LivePreview(
                     try {
                         if (!pz && mp.isPlaying && mp.currentPosition >= en) {
                             mp.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
-                            if (am == 1 && !mu) Player.playAsset(ctx, sd.asset)
+                            if (am == 1 && !mu) Player.playItem(ctx, sd)
                         }
                     } catch (_: Exception) {}
                 }
@@ -604,7 +599,7 @@ fun LivePreview(
                                         val v = if (am == 0 && !mu) 1f else 0f
                                         it.setVolume(v, v)
                                         it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST)
-                                        if (!pz) { it.start(); if (am == 1 && !mu) Player.playAsset(c, sd.asset) }
+                                        if (!pz) { it.start(); if (am == 1 && !mu) Player.playItem(c, sd) }
                                     }
                                     mp.setOnCompletionListener { it.seekTo(st, android.media.MediaPlayer.SEEK_CLOSEST); it.start() }
                                     mp.prepareAsync()

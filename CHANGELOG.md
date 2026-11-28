@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+- New section "أصوات بشرية": 100 real human voice clips (laughs, cries, cheers, claps, etc.), all CC0 (see SOUNDS_CREDITS.md).
+- Editor sound picker now lists every library section with search (incl. "أصوات فيديوهاتي"); every row has a share button.
+
 ## 0.3.3
 - Sound library: search box, sections (ready sounds with categories, "أصوات فيديوهاتي").
 - "أصوات فيديوهاتي": the audio of every clip you make is saved automatically and can be shared alone or deleted.
