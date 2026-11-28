@@ -238,6 +238,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
     var audioMode by remember { mutableIntStateOf(0) } // 0 video audio, 1 app sound, 2 none
     var snd by remember { mutableStateOf(SOUNDS.first()) }
     var emoji by remember { mutableStateOf("😂") }
+    var caption by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var result by remember { mutableStateOf<StickerResult?>(null) }
@@ -246,16 +247,17 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val previewFile = remember { File(ctx.cacheDir, "preview.webp") }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             error = null
             try {
                 val local = withContext(Dispatchers.IO) {
-                    val f = File(ctx.cacheDir, "source.mp4")
+                    val isGif = ctx.contentResolver.getType(uri) == "image/gif"
+                    val f = File(ctx.cacheDir, if (isGif) "source.gif" else "source.mp4")
                     ctx.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
                     Uri.fromFile(f)
                 }
-                val inf = withContext(Dispatchers.IO) { Engine.info(ctx, local) }
+                val inf = withContext(Dispatchers.IO) { Engine.info(ctx, local, local.path?.endsWith(".gif") == true) }
                 if (inf.durationMs <= 0 || inf.width <= 0) throw IllegalStateException("ده مش فيديو أقدر أقراه")
                 info = inf; src = local; zoom = 1f; cx = 0.5f; cy = 0.5f
                 range = 0f..min(inf.durationMs, Engine.MAX_MS).toFloat()
@@ -297,13 +299,13 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                 // ---- setup ----
                 if (src == null) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardC).clickable { picker.launch("video/*") }.padding(32.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardC).clickable { picker.launch(arrayOf("video/*", "image/gif")) }.padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text("🎞️", fontSize = 52.sp)
                         Spacer(Modifier.height(8.dp))
-                        Text("اختار فيديو", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("لحد 10 ثواني هتتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
+                        Text("اختار فيديو أو GIF", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("فيديو أو GIF لحد 10 ثواني هيتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
                     }
                 } else {
                     val inf = info!!
@@ -339,7 +341,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                             }
                         } else CircularProgressIndicator(Modifier.align(Alignment.Center))
                     }
-                    TextButton(onClick = { picker.launch("video/*") }) { Text("غيّر الفيديو") }
+                    TextButton(onClick = { picker.launch(arrayOf("video/*", "image/gif")) }) { Text("غيّر الفيديو") }
 
                     // trim
                     val maxEnd = inf.durationMs.toFloat()
@@ -368,6 +370,10 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                             }
                         }
                     }
+                    OutlinedTextField(
+                        value = caption, onValueChange = { caption = it.take(40) }, singleLine = true,
+                        label = { Text("نص على الستيكر (اختياري)") }, modifier = Modifier.fillMaxWidth(),
+                    )
                     Text("إيموجي الستيكر", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("😂", "😍", "🔥", "😎", "🥲", "😡", "👏", "🤯", "❤️", "🙏").forEach { e ->
@@ -407,7 +413,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                         scope.launch {
                             try {
                                 val s = range.start.toLong(); val e = range.endInclusive.toLong()
-                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom)) { progress = it }
+                                val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom), caption) { progress = it }
                                 // audio
                                 val out = File(ctx.cacheDir, "clip_audio.m4a")
                                 audioFile = null; audioNote = null

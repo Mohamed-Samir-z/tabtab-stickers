@@ -34,7 +34,7 @@ class StickerResult(
     val firstFrame: Bitmap,
 )
 
-class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean)
+class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean, val isGif: Boolean = false)
 
 object Engine {
     const val SIZE = 512
@@ -43,7 +43,30 @@ object Engine {
     private const val STEP_MS = 100L
     private val QUALITIES = intArrayOf(80, 62, 46, 32, 20)
 
-    fun info(ctx: Context, uri: Uri): VideoInfo {
+    @Suppress("DEPRECATION")
+    private fun movie(uri: Uri): android.graphics.Movie? = try {
+        File(uri.path!!).inputStream().use { android.graphics.Movie.decodeStream(it) }
+    } catch (e: Exception) { null }
+
+    /** GIF frame at time t, scaled to w x h. */
+    @Suppress("DEPRECATION")
+    private fun gifFrame(m: android.graphics.Movie, t: Long, w: Int, h: Int): Bitmap {
+        val dur = m.duration().coerceAtLeast(1)
+        m.setTime((t % dur).toInt())
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(android.graphics.Color.WHITE)
+        c.scale(w.toFloat() / m.width(), h.toFloat() / m.height())
+        m.draw(c, 0f, 0f)
+        return bmp
+    }
+
+    @Suppress("DEPRECATION")
+    fun info(ctx: Context, uri: Uri, gif: Boolean = false): VideoInfo {
+        if (gif) {
+            val m = movie(uri) ?: throw IllegalStateException("مقدرتش أقرا الـ GIF")
+            return VideoInfo(m.duration().toLong().coerceAtLeast(100), m.width(), m.height(), false, true)
+        }
         val r = MediaMetadataRetriever()
         try {
             r.setDataSource(ctx, uri)
@@ -59,6 +82,11 @@ object Engine {
 
     /** Upright frame for preview, max ~720 on the long side. */
     fun previewFrame(ctx: Context, uri: Uri, info: VideoInfo, atMs: Long): Bitmap? {
+        if (info.isGif) {
+            val m = movie(uri) ?: return null
+            val f = min(1f, 720f / max(info.width, info.height).coerceAtLeast(1))
+            return gifFrame(m, atMs, (info.width * f).roundToInt().coerceAtLeast(2), (info.height * f).roundToInt().coerceAtLeast(2))
+        }
         val r = MediaMetadataRetriever()
         try {
             r.setDataSource(ctx, uri)
@@ -77,11 +105,12 @@ object Engine {
     }
 
     suspend fun build(
-        ctx: Context, uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, crop: Crop,
+        ctx: Context, uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, crop: Crop, caption: String,
         onProgress: (Float) -> Unit,
     ): StickerResult = withContext(Dispatchers.Default) {
+        val gifMovie = if (info.isGif) movie(uri) else null
         val r = MediaMetadataRetriever()
-        r.setDataSource(ctx, uri)
+        if (!info.isGif) r.setDataSource(ctx, uri)
         try {
             val total = (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
             val n = (total / STEP_MS).toInt().coerceAtLeast(1)
@@ -94,7 +123,7 @@ object Engine {
             var first: Bitmap? = null
             for (i in 0 until n) {
                 val t = startMs + i * STEP_MS
-                var src = r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
+                var src = if (gifMovie != null) gifFrame(gifMovie, t, sw, sh) else r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
                 if (src == null) {
                     // keep timing by repeating the last frame
                     if (frames.isNotEmpty()) { frames.add(frames.last()); onProgress((i + 1f) / n); continue }
@@ -107,6 +136,7 @@ object Engine {
                 val c = Canvas(out)
                 c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + side).toInt(), (top + side).toInt()), Rect(0, 0, SIZE, SIZE), paint)
                 src.recycle()
+                if (caption.isNotBlank()) drawCaption(c, caption.trim())
                 frames.add(Array(QUALITIES.size) { encode(out, QUALITIES[it]) })
                 if (first == null) first = out.copy(Bitmap.Config.ARGB_8888, false) else Unit
                 out.recycle()
@@ -144,6 +174,18 @@ object Engine {
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
         } finally { r.release() }
+    }
+
+    private fun drawCaption(c: Canvas, text: String) {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val stroke = Paint(fill).apply { color = android.graphics.Color.BLACK; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+        var size = 64f
+        fill.textSize = size
+        while (fill.measureText(text) > SIZE - 40 && size > 20f) { size -= 2f; fill.textSize = size }
+        stroke.textSize = size; stroke.strokeWidth = size / 5f
+        val y = SIZE - 34f
+        c.drawText(text, SIZE / 2f, y, stroke)
+        c.drawText(text, SIZE / 2f, y, fill)
     }
 
     /** Copy the (AAC) audio of [start,end] to an m4a file. Returns false if not possible. */

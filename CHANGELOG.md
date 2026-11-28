@@ -6,3 +6,7 @@
 - Separate audio clip (video audio, or from the built-in original sound pack, or none).
 - Original sound pack (12 synthesized sounds, no third-party audio).
 - Add pack to WhatsApp, or send a single sticker / its sound directly.
+
+## 0.2
+- GIF input (decoded with android.graphics.Movie).
+- Optional caption text drawn on every frame (white with black outline, auto-fit).
