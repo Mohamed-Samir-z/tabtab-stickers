@@ -69,10 +69,12 @@ private val Muted = Color(0xFF9AA0AE)
 
 class MainActivity : ComponentActivity() {
     private val packLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode != RESULT_OK) {
+        if (res.resultCode == RESULT_OK) {
+            Toast.makeText(this, "الباك اتحدّث ✅ افتح واتساب > ستيكرز > طبطب ستيكرز", Toast.LENGTH_LONG).show()
+        } else if (res.resultCode != RESULT_OK) {
             val err = res.data?.getStringExtra("validation_error")
             if (err != null) Toast.makeText(this, "واتساب رفض الباك: $err", Toast.LENGTH_LONG).show()
-        } else Toast.makeText(this, "الباك اتضاف في واتساب ✅", Toast.LENGTH_LONG).show()
+        }
     }
 
     fun addPack() {
@@ -102,8 +104,7 @@ fun App(act: MainActivity) {
     var stickers by remember { mutableStateOf(Store.load(ctx)) }
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         if (screen == "home") {
-            Home(stickers, onNew = { screen = "edit" }, onAddPack = { if (stickers.size >= 3) act.addPack() else
-                Toast.makeText(ctx, "محتاج 3 ستيكرات على الأقل (عندك ${stickers.size})", Toast.LENGTH_LONG).show() },
+            Home(stickers, onNew = { screen = "edit" }, onAddPack = { act.addPack() },
                 onDelete = { Store.delete(ctx, it.id); stickers = Store.load(ctx) })
         } else {
             Editor(onBack = { screen = "home" }, onSaved = { stickers = Store.load(ctx); screen = "home" })
@@ -198,7 +199,7 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAddPack: () -> Unit, onDe
                 Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text("ستيكر جديد من فيديو", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
             if (stickers.isNotEmpty()) OutlinedButton(onClick = onAddPack, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(16.dp)) {
-                Text(if (stickers.size >= 3) "ضيف الباك لواتساب" else "محتاج ${3 - stickers.size} ستيكر كمان عشان تضيف الباك")
+                Text("ضيف / حدّث الباك في واتساب")
             }
         }
     }
@@ -212,7 +213,8 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAddPack: () -> Unit, onDe
                 Column {
                     AnimatedWebp(Store.webp(ctx, s.id), Modifier.size(160.dp).align(Alignment.CenterHorizontally))
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { Share.sendSticker(ctx, s.id) }) { Text("ابعت الستيكر في واتساب") }
+                    TextButton(onClick = { selected = null; onAddPack() }) { Text("ابعته في واتساب (من باك ستيكرات واتساب)") }
+                    Text("واتساب مش بيبعت الستيكر المتحرك لو اتشير كملف، لازم يكون جوه باك. اضغط وبعدين افتح ستيكرات واتساب > طبطب ستيكرز.", color = Muted, fontSize = 12.sp)
                     if (s.hasAudio) {
                         TextButton(onClick = { Player.playFile(Store.audio(ctx, s.id).path) }) { Text("اسمع الصوت") }
                         TextButton(onClick = { Share.sendAudio(ctx, s.id) }) { Text("ابعت الصوت (رسالة منفصلة)") }

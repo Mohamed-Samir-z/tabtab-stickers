@@ -63,9 +63,29 @@ object Store {
         save(ctx, load(ctx).filter { it.id != id })
     }
 
+    /** Three small original starter stickers; WhatsApp needs at least 3 stickers per pack. */
+    fun ensureStarters(ctx: Context) {
+        for (n in 1..3) {
+            for (ext in listOf("webp", "png")) {
+                val f = File(dir(ctx), "starter$n.$ext")
+                if (!f.exists() || f.length() == 0L) ctx.assets.open("starters/starter$n.$ext").use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            }
+        }
+    }
+
+    /** User stickers, padded with starters up to 3 so the pack is valid from the first sticker. */
+    fun packStickers(ctx: Context): List<Sticker> {
+        val mine = load(ctx)
+        if (mine.size >= 3) return mine
+        ensureStarters(ctx)
+        val fill = (1..3).map { Sticker("starter$it", listOf("😂", "❤️", "⭐")[it - 1], false, "ستيكر بداية") }
+        return mine + fill.take(3 - mine.size)
+    }
+
     /** Tray icon: 96x96 PNG of the first sticker. */
     fun trayFile(ctx: Context): File? {
-        val first = load(ctx).firstOrNull() ?: return null
+        ensureStarters(ctx)
+        val first = packStickers(ctx).firstOrNull() ?: return null
         return thumb(ctx, first.id).takeIf { it.exists() }
     }
 

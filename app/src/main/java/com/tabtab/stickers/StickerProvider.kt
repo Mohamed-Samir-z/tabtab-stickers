@@ -45,7 +45,7 @@ class StickerProvider : ContentProvider() {
             }
             3 -> {
                 val c = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"))
-                Store.load(ctx).forEach {
+                Store.packStickers(ctx).forEach {
                     c.addRow(arrayOf<Any>(it.id + ".webp", it.emoji, if (it.label.isBlank()) "ستيكر متحرك" else it.label))
                 }
                 c.setNotificationUri(ctx.contentResolver, uri)
