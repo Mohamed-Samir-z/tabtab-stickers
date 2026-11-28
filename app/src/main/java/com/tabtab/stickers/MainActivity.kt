@@ -10,6 +10,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.ImageView
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.horizontalScroll
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,10 +75,10 @@ private val Muted = Color(0xFF9AA0AE)
 class MainActivity : ComponentActivity() {
     private val packLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == RESULT_OK) {
-            Toast.makeText(this, "الباك اتحدّث ✅ افتح واتساب > ستيكرز > طبطب ستيكرز", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "ستيكراتك اتضافت ✅ افتح واتساب واختار ستيكرات طبطب", Toast.LENGTH_LONG).show()
         } else if (res.resultCode != RESULT_OK) {
             val err = res.data?.getStringExtra("validation_error")
-            if (err != null) Toast.makeText(this, "واتساب رفض الباك: $err", Toast.LENGTH_LONG).show()
+            if (err != null) Toast.makeText(this, "واتساب مقبلش الستيكرات: $err", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -103,33 +106,34 @@ class MainActivity : ComponentActivity() {
 fun App(act: MainActivity) {
     val ctx = LocalContext.current
     var screen by remember { mutableStateOf("home") }
+    var editMode by remember { mutableStateOf("video") }
     BackHandler(enabled = screen != "home") { screen = "home" }
     var stickers by remember { mutableStateOf(Store.load(ctx)) }
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         if (screen == "home") {
-            Home(stickers, onNew = { screen = "edit" }, onAbout = { screen = "about" }, onAddPack = { act.addPack() },
+            Home(stickers, onNew = { m -> editMode = m; screen = "edit" }, onAbout = { screen = "about" }, onAddPack = { act.addPack() },
                 onDelete = { Store.delete(ctx, it.id); stickers = Store.load(ctx) })
         } else if (screen == "about") {
             About(onBack = { screen = "home" })
         } else {
-            Editor(onBack = { screen = "home" }, onSaved = { stickers = Store.load(ctx); screen = "home" })
+            Editor(mode = editMode, onBack = { screen = "home" }, onSaved = { stickers = Store.load(ctx); screen = "home" })
         }
     }
 }
 
 @Composable
-fun AnimatedWebp(file: File, modifier: Modifier = Modifier) {
+fun AnimatedWebp(file: File, modifier: Modifier = Modifier, restart: Int = 0) {
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         modifier = modifier,
         update = { iv ->
-            val key = file.path + file.lastModified() + file.length()
+            val key = file.path + file.lastModified() + file.length() + "#" + restart
             if (iv.tag != key) {
                 iv.tag = key
                 try {
                     val d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(file))
                     iv.setImageDrawable(d)
-                    (d as? AnimatedImageDrawable)?.start()
+                    (d as? AnimatedImageDrawable)?.let { it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; it.start() }
                 } catch (_: Exception) { }
             }
         },
@@ -137,7 +141,7 @@ fun AnimatedWebp(file: File, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddPack: () -> Unit, onDelete: (Sticker) -> Unit) {
+fun Home(stickers: List<Sticker>, onNew: (String) -> Unit, onAbout: () -> Unit, onAddPack: () -> Unit, onDelete: (Sticker) -> Unit) {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Sticker?>(null) }
@@ -146,11 +150,16 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2A2113), Bg))).padding(20.dp, 24.dp, 20.dp, 8.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))) {
+                    Image(painterResource(R.drawable.ic_bg), null, Modifier.fillMaxSize())
+                    Image(painterResource(R.drawable.ic_fg), null, Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(10.dp))
                 Text("طبطب ستيكرز", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Accent, modifier = Modifier.weight(1f))
                 IconButton(onClick = onAbout) { Icon(Icons.Filled.Info, "عن التطبيق", tint = Muted) }
             }
             Spacer(Modifier.height(2.dp))
-            Text("ستيكر متحرك + صوته. ببساطة وببلاش.", color = Muted, fontSize = 14.sp)
+            Text("ستيكرات متحركة مع أصواتها. ببساطة وببلاش.", color = Muted, fontSize = 14.sp)
         }
         TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Accent) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("ستيكراتي (${stickers.size})") })
@@ -164,7 +173,7 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
                         Spacer(Modifier.height(12.dp))
                         Text("لسه مفيش ستيكرات", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
-                        Text("اختار فيديو من معرضك، قصه، وأنا أطلعهولك ستيكر متحرك مع صوته.", color = Muted, textAlign = TextAlign.Center)
+                        Text("اختار صورة أو فيديو من معرض موبايلك، وأنا أطلعهولك ستيكر متحرك.", color = Muted, textAlign = TextAlign.Center)
                     }
                 } else {
                     LazyVerticalGrid(
@@ -183,11 +192,16 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
                     }
                 }
             } else {
+              var libCat by remember { mutableStateOf("الكل") }
+              Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf("الكل") + SOUND_CATS).forEach { c -> FilterChip(selected = libCat == c, onClick = { libCat = c }, label = { Text(c) }) }
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2), contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(SOUNDS, key = { it.key }) { s ->
+                    items(SOUNDS.filter { libCat == "الكل" || it.cat == libCat }, key = { it.key }) { s ->
                         Row(
                             Modifier.clip(RoundedCornerShape(16.dp)).background(CardC).padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -200,14 +214,23 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
                         }
                     }
                 }
+              }
             }
         }
         Column(Modifier.fillMaxWidth().background(Surf).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text("ستيكر جديد من فيديو", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { onNew("image") }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(16.dp)) {
+                    Text("🖼️", fontSize = 20.sp); Spacer(Modifier.width(8.dp)); Text("ستيكر من صورة", fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { onNew("video") }, modifier = Modifier.weight(1f).height(56.dp), shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Color(0xFF00281D)),
+                ) {
+                    Text("🎬", fontSize = 20.sp); Spacer(Modifier.width(8.dp)); Text("ستيكر من فيديو", fontWeight = FontWeight.Bold)
+                }
             }
             if (stickers.isNotEmpty()) OutlinedButton(onClick = onAddPack, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(16.dp)) {
-                Text("ضيف / حدّث الباك في واتساب")
+                Text("أضف ستيكراتي لواتساب / حدّثها")
             }
         }
     }
@@ -218,20 +241,14 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
             containerColor = Surf,
             title = { Text("الستيكر ${s.emoji}") },
             text = {
+                var restart by remember { mutableIntStateOf(0) }
                 Column {
-                    AnimatedWebp(Store.webp(ctx, s.id), Modifier.size(160.dp).align(Alignment.CenterHorizontally))
+                    AnimatedWebp(Store.webp(ctx, s.id), Modifier.size(180.dp).align(Alignment.CenterHorizontally), restart)
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { selected = null; onAddPack() }) { Text("ابعته في واتساب (من باك ستيكرات واتساب)") }
-                    Text("واتساب مش بيبعت الستيكر المتحرك لو اتشير كملف، لازم يكون جوه باك. اضغط وبعدين افتح ستيكرات واتساب > طبطب ستيكرز.", color = Muted, fontSize = 12.sp)
-                    if (s.hasAudio) {
-                        TextButton(onClick = { Player.playFile(Store.audio(ctx, s.id).path) }) { Text("اسمع الصوت") }
-                        TextButton(onClick = { Share.sendAudio(ctx, s.id) }) { Text("ابعت الصوت (رسالة منفصلة)") }
-                        TextButton(onClick = {
-                            Toast.makeText(ctx, "ابعت الصوت دلوقتي، وبعدين افتح نفس الشات وابعت الستيكر من ستيكرات واتساب > طبطب ستيكرز", Toast.LENGTH_LONG).show()
-                            Share.sendAudio(ctx, s.id)
-                        }) { Text("ستيكر + صوت (الصوت الأول، بعده الستيكر)") }
-                        Text("الستيكر نفسه مفيهوش صوت (واتساب مبيدعمش ده في الباكات)، فالصوت بيتبعت رسالة منفصلة جنب الستيكر.", color = Muted, fontSize = 12.sp)
-                    }
+                    if (s.hasAudio) TextButton(onClick = { restart++; Player.playFile(Store.audio(ctx, s.id).path) }) { Text("اسمع الصوت") }
+                    if (s.hasAudio) TextButton(onClick = { Share.sendAudio(ctx, s.id) }) { Text("ابعت الصوت (رسالة منفصلة)") }
+                    TextButton(onClick = { selected = null; onAddPack() }) { Text("ابعت الستيكر (بدون صوت)") }
+                    Text("ستيكر بصوت هيتضاف لما واتساب يتيحه", color = Muted, fontSize = 12.sp)
                     TextButton(onClick = { onDelete(s); selected = null }) { Text("احذف", color = Color(0xFFFF6B6B)) }
                 }
             },
@@ -240,7 +257,7 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddP
 }
 
 @Composable
-fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
+fun Editor(mode: String, onBack: () -> Unit, onSaved: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var src by remember { mutableStateOf<Uri?>(null) }
@@ -263,24 +280,41 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val previewFile = remember { File(ctx.cacheDir, "preview.webp") }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             error = null
             try {
+                val type = ctx.contentResolver.getType(uri) ?: ""
+                val isGif = type == "image/gif"
+                val isImg = type.startsWith("image/") && !isGif
                 val local = withContext(Dispatchers.IO) {
-                    val isGif = ctx.contentResolver.getType(uri) == "image/gif"
-                    val f = File(ctx.cacheDir, if (isGif) "source.gif" else "source.mp4")
-                    ctx.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    val f = File(ctx.cacheDir, if (isGif) "source.gif" else if (isImg) "source_img.png" else "source.mp4")
+                    if (isImg) {
+                        val d = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { dec, i, _ ->
+                            val m = max(i.size.width, i.size.height)
+                            if (m > 1200) dec.setTargetSize(i.size.width * 1200 / m, i.size.height * 1200 / m)
+                            dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        }
+                        f.outputStream().use { o -> d.compress(Bitmap.CompressFormat.PNG, 100, o) }
+                    } else {
+                        ctx.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    }
                     Uri.fromFile(f)
                 }
-                val inf = withContext(Dispatchers.IO) { Engine.info(ctx, local, local.path?.endsWith(".gif") == true) }
-                if (inf.durationMs <= 0 || inf.width <= 0) throw IllegalStateException("ده مش فيديو أقدر أقراه")
+                val inf = withContext(Dispatchers.IO) { Engine.info(ctx, local, isGif, isImg) }
+                if (inf.durationMs <= 0 || inf.width <= 0) throw IllegalStateException("مقدرتش أقرا الملف ده")
                 info = inf; src = local; zoom = 1f; cx = 0.5f; cy = 0.5f
                 range = 0f..min(inf.durationMs, Engine.MAX_MS).toFloat()
-                if (!inf.hasAudio) audioMode = 2 else audioMode = 0
-            } catch (e: Exception) { error = e.message ?: "حصلت مشكلة في الفيديو" }
+                audioMode = if (!inf.hasAudio) 2 else 0
+            } catch (e: Exception) { error = e.message ?: "حصلت مشكلة في الملف" }
         }
     }
+    fun pickNow() {
+        picker.launch(androidx.activity.result.PickVisualMediaRequest(
+            if (mode == "image") ActivityResultContracts.PickVisualMedia.ImageOnly else ActivityResultContracts.PickVisualMedia.VideoOnly
+        ))
+    }
+    LaunchedEffect(Unit) { if (src == null) pickNow() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -296,23 +330,23 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                     AnimatedWebp(previewFile, Modifier.fillMaxSize().padding(8.dp))
                 }
                 Text(
-                    "الحجم ${res.webp.size / 1024} كيلو (الحد 500) • ${String.format(Locale.US, "%.1f", res.durationMs / 1000f)} ث • ${res.fps.toInt()} فريم/ث • جودة ${res.quality}",
+                    "حجم الستيكر ${res.webp.size / 1024} كيلو (الأقصى 500) • مدته ${String.format(Locale.US, "%.1f", res.durationMs / 1000f)} ثانية",
                     color = Muted, fontSize = 13.sp,
                 )
-                if (res.shortened) Text("⚠️ الفيديو كان تقيل، فقصيت جزء من آخره عشان يدخل في حد واتساب.", color = Accent, fontSize = 13.sp)
+                if (res.shortened) Text("⚠️ المقطع كان تقيل، فقصيت جزء من آخره عشان واتساب يقبله.", color = Accent, fontSize = 13.sp)
                 audioNote?.let { Text(it, color = if (audioFile != null) Mint else Accent, fontSize = 13.sp) }
                 audioFile?.let { af -> OutlinedButton(onClick = { Player.playFile(af.path) }, shape = RoundedCornerShape(14.dp)) { Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("اسمع الصوت") } }
             } else {
                 // ---- setup ----
                 if (src == null) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardC).clickable { picker.launch(arrayOf("video/*", "image/gif")) }.padding(32.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(CardC).clickable { pickNow() }.padding(32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("🎞️", fontSize = 52.sp)
+                        Text(if (mode == "image") "🖼️" else "🎞️", fontSize = 52.sp)
                         Spacer(Modifier.height(8.dp))
-                        Text("اختار فيديو أو GIF", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("فيديو أو GIF لحد 5 ثواني هيتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
+                        Text(if (mode == "image") "اختار صورة من المعرض" else "اختار فيديو من المعرض", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(if (mode == "image") "الصورة هتتحول لستيكر بحركة خفيفة" else "المقطع لحد 5 ثواني هيتحول لستيكر متحرك", color = Muted, fontSize = 13.sp)
                     }
                 } else {
                     val inf = info!!
@@ -344,9 +378,10 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                             Icon(if (muted) Icons.Filled.Clear else Icons.Filled.PlayArrow, "كتم", tint = if (muted) Color(0xFFFF6B6B) else Mint)
                         }
                     }
-                    TextButton(onClick = { picker.launch(arrayOf("video/*", "image/gif")) }) { Text("غيّر الفيديو") }
+                    TextButton(onClick = { pickNow() }) { Text(if (mode == "image") "غيّر الصورة" else "غيّر الفيديو") }
 
                     // trim
+                    if (!inf.isImage) {
                     val maxEnd = inf.durationMs.toFloat()
                     Text("القص الزمني: من ${fmt(range.start)} إلى ${fmt(range.endInclusive)} (المدة ${fmt(range.endInclusive - range.start)}، الحد 5 ث)", fontSize = 14.sp)
                     RangeSlider(
@@ -358,6 +393,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                             range = s..e
                         },
                     )
+                    }
 
                     // audio
                     Text("الصوت", fontWeight = FontWeight.Bold)
@@ -367,8 +403,12 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                         FilterChip(selected = audioMode == 2, onClick = { audioMode = 2 }, label = { Text("من غير صوت") })
                     }
                     if (audioMode == 1) {
+                        var eCat by remember { mutableStateOf(SOUND_CATS.first()) }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SOUND_CATS.forEach { c -> FilterChip(selected = eCat == c, onClick = { eCat = c }, label = { Text(c) }) }
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SOUNDS.forEach { s ->
+                            SOUNDS.filter { it.cat == eCat }.forEach { s ->
                                 FilterChip(selected = snd == s, onClick = { snd = s; Player.playAsset(ctx, s.asset) }, label = { Text("${s.emoji} ${s.name}") })
                             }
                         }
@@ -377,7 +417,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                         value = caption, onValueChange = { caption = it.take(40) }, singleLine = true,
                         label = { Text("نص على الستيكر (اختياري)") }, modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("إيموجي الستيكر", fontWeight = FontWeight.Bold)
+                    Text("الرمز اللي هيظهر للستيكر", fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("😂", "😍", "🔥", "😎", "🥲", "😡", "👏", "🤯", "❤️", "🙏").forEach { e ->
                             Box(
@@ -426,8 +466,8 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                                 withContext(Dispatchers.IO) {
                                     when (audioMode) {
                                         0 -> if (Engine.extractAudio(ctx, u, s, s + min(e - s, Engine.MAX_MS), out)) {
-                                            audioFile = out; audioNote = "الصوت جاهز، هتبعته برسالة لوحده."
-                                        } else audioNote = "مقدرتش أطلّع صوت الفيديو ده (صيغته مش مدعومة). الستيكر هيتحفظ من غير صوت."
+                                            audioFile = out; audioNote = "الصوت جاهز، هتبعته في رسالة لوحده."
+                                        } else audioNote = "مقدرتش أطلّع صوت الفيديو ده (نوعه مش مدعوم). الستيكر هيتحفظ من غير صوت."
                                         1 -> {
                                             ctx.assets.open(snd.asset).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                                             audioFile = out; audioNote = "الصوت: ${snd.name}."
@@ -466,9 +506,10 @@ fun About(onBack: () -> Unit) {
         }
         Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.size(96.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) { Text("😊", fontSize = 48.sp) }
+            val photo = remember { ctx.assets.open("dev/mohamed.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap() }
+            Image(photo, "محمد سمير", Modifier.size(120.dp).clip(CircleShape).border(2.dp, Accent, CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Text("طبطب ستيكرز", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Accent)
-            Text("حوّل فيديو أو GIF لستيكر متحرك لواتساب، وابعت صوته معاه. ببلاش ومن غير إعلانات.", color = Muted, textAlign = TextAlign.Center)
+            Text("حوّل صورة أو فيديو لستيكر متحرك لواتساب، وابعت صوته معاه. ببلاش ومن غير إعلانات.", color = Muted, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("من تطوير الباشمهندس محمد سمير", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
@@ -482,7 +523,7 @@ fun About(onBack: () -> Unit) {
                 onClick = { open(DEV_CARD) },
                 modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
             ) { Icon(Icons.Filled.Person, null); Spacer(Modifier.width(8.dp)); Text("كارت التواصل بتاعه") }
-            Text("الإصدار 0.3", color = Muted, fontSize = 12.sp)
+            Text("الإصدار 0.3.1", color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -502,7 +543,7 @@ fun LivePreview(
         val ox = box / 2 - dw * cx
         val oy = box / 2 - dh * cy
         val m = Modifier.requiredSize(dw, dh).offset(ox + (box - dw) / 2, oy + (box - dh) / 2)
-        if (info.isGif) {
+        if (info.isGif || info.isImage) {
             AnimatedWebp(File(uri.path!!), m)
         } else {
             val mpRef = remember(uri) { arrayOfNulls<android.media.MediaPlayer>(1) }

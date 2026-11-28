@@ -37,12 +37,13 @@ class StickerResult(
     val firstFrame: Bitmap,
 )
 
-class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean, val isGif: Boolean = false)
+class VideoInfo(val durationMs: Long, val width: Int, val height: Int, val hasAudio: Boolean, val isGif: Boolean = false, val isImage: Boolean = false)
 
 object Engine {
     const val SIZE = 512
     const val MAX_BYTES = 500 * 1024
     const val MAX_MS = 5_000L
+    const val IMAGE_MS = 1_920L
     private const val STEP_MS = 80L
     private val QUALITIES = intArrayOf(70, 54, 40, 30, 22)
 
@@ -65,7 +66,13 @@ object Engine {
     }
 
     @Suppress("DEPRECATION")
-    fun info(ctx: Context, uri: Uri, gif: Boolean = false): VideoInfo {
+    fun info(ctx: Context, uri: Uri, gif: Boolean = false, image: Boolean = false): VideoInfo {
+        if (image) {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(uri.path, o)
+            if (o.outWidth <= 0) throw IllegalStateException("مقدرتش أقرا الصورة")
+            return VideoInfo(IMAGE_MS, o.outWidth, o.outHeight, false, false, true)
+        }
         if (gif) {
             val m = movie(uri) ?: throw IllegalStateException("مقدرتش أقرا الـ GIF")
             return VideoInfo(m.duration().toLong().coerceAtLeast(100), m.width(), m.height(), false, true)
@@ -85,6 +92,7 @@ object Engine {
 
     /** Upright frame for preview, max ~720 on the long side. */
     fun previewFrame(ctx: Context, uri: Uri, info: VideoInfo, atMs: Long): Bitmap? {
+        if (info.isImage) return android.graphics.BitmapFactory.decodeFile(uri.path)
         if (info.isGif) {
             val m = movie(uri) ?: return null
             val f = min(1f, 720f / max(info.width, info.height).coerceAtLeast(1))
@@ -113,31 +121,38 @@ object Engine {
     ): StickerResult = withContext(Dispatchers.Default) {
         val gifMovie = if (info.isGif) movie(uri) else null
         try {
-            val total = (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
+            val total = if (info.isImage) IMAGE_MS else (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
             val n = (total / STEP_MS).toInt().coerceAtLeast(1)
             val minSide = min(info.width, info.height).coerceAtLeast(1)
-            val f = min(1f, SIZE * crop.zoom / minSide)
+            val f = min(1f, SIZE * crop.zoom * (if (info.isImage) 1.1f else 1f) / minSide)
             val sw = (info.width * f).roundToInt().coerceAtLeast(2)
             val sh = (info.height * f).roundToInt().coerceAtLeast(2)
+            val imgScaled: Bitmap? = if (info.isImage) {
+                val raw = android.graphics.BitmapFactory.decodeFile(uri.path) ?: throw IllegalStateException("مقدرتش أقرا الصورة")
+                Bitmap.createScaledBitmap(raw, sw, sh, true)
+            } else null
             val slots = arrayOfNulls<Array<ByteArray>>(n)
             val firstRef = java.util.concurrent.atomic.AtomicReference<Bitmap?>(null)
             val done = java.util.concurrent.atomic.AtomicInteger(0)
             val workers = if (info.isGif) 1 else 4
+            val twoPi = (2.0 * Math.PI).toFloat()
             coroutineScope {
                 (0 until workers).map { w ->
                     async {
                         val rr = MediaMetadataRetriever()
-                        if (!info.isGif) rr.setDataSource(ctx, uri)
+                        if (!info.isGif && !info.isImage) rr.setDataSource(ctx, uri)
                         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
                         try {
                             var i = w
                             while (i < n) {
                                 ensureActive()
                                 val t = startMs + i * STEP_MS
-                                val src = if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
+                                val zm = if (info.isImage) crop.zoom * (1f + 0.08f * (0.5f - 0.5f * kotlin.math.cos(twoPi * i / n))) else crop.zoom
+                                val src = if (imgScaled != null) imgScaled.copy(Bitmap.Config.ARGB_8888, false)
+                                else if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
                                 else rr.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
                                 if (src != null) {
-                                    val side = min(src.width, src.height) / crop.zoom
+                                    val side = min(src.width, src.height) / zm
                                     val left = (crop.cx * src.width - side / 2).coerceIn(0f, src.width - side)
                                     val top = (crop.cy * src.height - side / 2).coerceIn(0f, src.height - side)
                                     val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+- Sound library: 58 original synthesized sounds in 7 categories (laugh, claps, alerts, surprise, sad, music, fun).
+- Sticker from photo (gentle zoom animation) and from video, two buttons on home.
+- Pickers open the phone gallery (Android photo picker).
+- Sticker dialog: animated preview that restarts with the sound; simpler options and wording.
+- About: developer photo; header shows app icon.
+- Plain everyday Arabic wording across the app.
+
 ## 0.1 (first build)
 - New app: Tabtab Stickers (طبطب ستيكرز).
 - Pick a video (up to 10 s), trim, crop square, make an animated WebP sticker (512x512, under 500 KB).
