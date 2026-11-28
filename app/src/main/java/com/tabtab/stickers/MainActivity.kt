@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,11 +103,14 @@ class MainActivity : ComponentActivity() {
 fun App(act: MainActivity) {
     val ctx = LocalContext.current
     var screen by remember { mutableStateOf("home") }
+    BackHandler(enabled = screen != "home") { screen = "home" }
     var stickers by remember { mutableStateOf(Store.load(ctx)) }
     Box(Modifier.fillMaxSize().systemBarsPadding()) {
         if (screen == "home") {
-            Home(stickers, onNew = { screen = "edit" }, onAddPack = { act.addPack() },
+            Home(stickers, onNew = { screen = "edit" }, onAbout = { screen = "about" }, onAddPack = { act.addPack() },
                 onDelete = { Store.delete(ctx, it.id); stickers = Store.load(ctx) })
+        } else if (screen == "about") {
+            About(onBack = { screen = "home" })
         } else {
             Editor(onBack = { screen = "home" }, onSaved = { stickers = Store.load(ctx); screen = "home" })
         }
@@ -132,7 +137,7 @@ fun AnimatedWebp(file: File, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAddPack: () -> Unit, onDelete: (Sticker) -> Unit) {
+fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAbout: () -> Unit, onAddPack: () -> Unit, onDelete: (Sticker) -> Unit) {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Sticker?>(null) }
@@ -140,7 +145,10 @@ fun Home(stickers: List<Sticker>, onNew: () -> Unit, onAddPack: () -> Unit, onDe
         Column(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF2A2113), Bg))).padding(20.dp, 24.dp, 20.dp, 8.dp)
         ) {
-            Text("طبطب ستيكرز", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Accent)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("طبطب ستيكرز", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Accent, modifier = Modifier.weight(1f))
+                IconButton(onClick = onAbout) { Icon(Icons.Filled.Info, "عن التطبيق", tint = Muted) }
+            }
             Spacer(Modifier.height(2.dp))
             Text("ستيكر متحرك + صوته. ببساطة وببلاش.", color = Muted, fontSize = 14.sp)
         }
@@ -242,6 +250,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
     var emoji by remember { mutableStateOf("😂") }
     var caption by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var result by remember { mutableStateOf<StickerResult?>(null) }
     var audioNote by remember { mutableStateOf<String?>(null) }
@@ -264,17 +273,8 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                 info = inf; src = local; zoom = 1f; cx = 0.5f; cy = 0.5f
                 range = 0f..min(inf.durationMs, Engine.MAX_MS).toFloat()
                 if (!inf.hasAudio) audioMode = 2 else audioMode = 0
-                frame = withContext(Dispatchers.IO) { Engine.previewFrame(ctx, local, inf, 0) }
             } catch (e: Exception) { error = e.message ?: "حصلت مشكلة في الفيديو" }
         }
-    }
-
-    LaunchedEffect(range.start, src) {
-        val u = src ?: return@LaunchedEffect
-        val inf = info ?: return@LaunchedEffect
-        delay(200)
-        val b = withContext(Dispatchers.IO) { Engine.previewFrame(ctx, u, inf, range.start.toLong()) }
-        if (b != null) frame = b
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -286,9 +286,9 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
             val res = result
             if (res != null) {
                 // ---- result ----
-                LaunchedEffect(res) { previewFile.writeBytes(res.webp) }
+                remember(res) { previewFile.writeBytes(res.webp); true }
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(CardC), contentAlignment = Alignment.Center) {
-                    if (previewFile.exists() && previewFile.length() == res.webp.size.toLong()) AnimatedWebp(previewFile, Modifier.fillMaxSize().padding(8.dp))
+                    AnimatedWebp(previewFile, Modifier.fillMaxSize().padding(8.dp))
                 }
                 Text(
                     "الحجم ${res.webp.size / 1024} كيلو (الحد 500) • ${String.format(Locale.US, "%.1f", res.durationMs / 1000f)} ث • ${res.fps.toInt()} فريم/ث • جودة ${res.quality}",
@@ -312,36 +312,32 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                 } else {
                     val inf = info!!
                     Text("اسحب الصورة وكبّر بصباعين عشان تظبط القص المربع", color = Muted, fontSize = 13.sp)
-                    var boxW by remember { mutableFloatStateOf(1f) }
-                    val bmp = frame
+                    var muted by remember { mutableStateOf(false) }
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Color.Black)
                             .border(1.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
                     ) {
-                        if (bmp != null) {
-                            val ib = remember(bmp) { bmp.asImageBitmap() }
-                            Canvas(
-                                Modifier.fillMaxSize().pointerInput(bmp) {
-                                    detectTransformGestures { _, pan, zc, _ ->
-                                        zoom = (zoom * zc).coerceIn(1f, 4f)
-                                        val side = min(bmp.width, bmp.height) / zoom
-                                        val w = size.width.toFloat().coerceAtLeast(1f)
-                                        val halfX = side / 2f / bmp.width
-                                        val halfY = side / 2f / bmp.height
-                                        cx = (cx - pan.x / w * side / bmp.width).coerceIn(halfX, 1f - halfX)
-                                        cy = (cy - pan.y / w * side / bmp.height).coerceIn(halfY, 1f - halfY)
-                                    }
+                        LivePreview(
+                            uri = src!!, info = inf, startMs = range.start.toLong(), endMs = range.endInclusive.toLong(),
+                            cx = cx, cy = cy, zoom = zoom, audioMode = audioMode, snd = snd, muted = muted || busy,
+                        )
+                        Box(
+                            Modifier.fillMaxSize().pointerInput(inf) {
+                                detectTransformGestures { _, pan, zc, _ ->
+                                    zoom = (zoom * zc).coerceIn(1f, 4f)
+                                    val minSide = min(inf.width, inf.height).toFloat()
+                                    val side = minSide / zoom
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    val halfX = side / 2f / inf.width
+                                    val halfY = side / 2f / inf.height
+                                    cx = (cx - pan.x / w * side / inf.width).coerceIn(halfX, 1f - halfX)
+                                    cy = (cy - pan.y / w * side / inf.height).coerceIn(halfY, 1f - halfY)
                                 }
-                            ) {
-                                val side = min(bmp.width, bmp.height) / zoom
-                                val l = (cx * bmp.width - side / 2).coerceIn(0f, bmp.width - side)
-                                val t = (cy * bmp.height - side / 2).coerceIn(0f, bmp.height - side)
-                                drawImage(
-                                    ib, srcOffset = IntOffset(l.toInt(), t.toInt()), srcSize = IntSize(side.toInt(), side.toInt()),
-                                    dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium,
-                                )
                             }
-                        } else CircularProgressIndicator(Modifier.align(Alignment.Center))
+                        )
+                        IconButton(onClick = { muted = !muted }, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape).background(Color(0x88000000))) {
+                            Icon(if (muted) Icons.Filled.Clear else Icons.Filled.PlayArrow, "كتم", tint = if (muted) Color(0xFFFF6B6B) else Mint)
+                        }
                     }
                     TextButton(onClick = { picker.launch(arrayOf("video/*", "image/gif")) }) { Text("غيّر الفيديو") }
 
@@ -396,7 +392,10 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
             if (busy) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = Accent)
                 Spacer(Modifier.height(6.dp))
-                Text("بجهز الستيكر... ${(progress * 100).toInt()}%", color = Muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("بجهز الستيكر... ${(progress * 100).toInt()}%", color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { job?.cancel(); busy = false; error = "اتلغى" }) { Text("إلغاء", color = Color(0xFFFF6B6B)) }
+                }
             } else if (res != null) {
                 Button(
                     onClick = {
@@ -412,7 +411,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                     onClick = {
                         val u = src!!; val inf = info!!
                         busy = true; progress = 0f; error = null
-                        scope.launch {
+                        job = scope.launch {
                             try {
                                 val s = range.start.toLong(); val e = range.endInclusive.toLong()
                                 val r = Engine.build(ctx, u, inf, s, e, Crop(cx, cy, zoom), caption) { progress = it }
@@ -431,6 +430,7 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
                                     }
                                 }
                                 result = r
+                            } catch (ex: kotlinx.coroutines.CancellationException) { busy = false; throw ex
                             } catch (ex: Exception) { error = ex.message ?: "حصلت مشكلة وأنا بعمل الستيكر" }
                             busy = false
                         }
@@ -443,3 +443,121 @@ fun Editor(onBack: () -> Unit, onSaved: () -> Unit) {
 }
 
 private fun fmt(ms: Float) = String.format(Locale.US, "%.1f ث", ms / 1000f)
+
+private const val DEV_CARD = "https://mohamed-samir-profile.mo2868417.workers.dev"
+private const val DEV_WA = "201007569287"
+
+@Composable
+fun About(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    fun open(url: String) {
+        try { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: Exception) { Toast.makeText(ctx, "مش لاقي تطبيق يفتح اللينك", Toast.LENGTH_SHORT).show() }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "رجوع") }
+            Text("عن التطبيق", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.size(96.dp).clip(CircleShape).background(Accent), contentAlignment = Alignment.Center) { Text("😊", fontSize = 48.sp) }
+            Text("طبطب ستيكرز", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Accent)
+            Text("حوّل فيديو أو GIF لستيكر متحرك لواتساب، وابعت صوته معاه. ببلاش ومن غير إعلانات.", color = Muted, textAlign = TextAlign.Center)
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardC).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("من تطوير الباشمهندس محمد سمير", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("عاوز ستيكرات أكتر؟ كلم المطور محمد سمير", color = Mint, textAlign = TextAlign.Center)
+            }
+            Button(
+                onClick = { open("https://wa.me/$DEV_WA?text=" + java.net.URLEncoder.encode("ازيك يا باشمهندس، عاوز شوية ستيكرات", "UTF-8")) },
+                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
+            ) { Icon(Icons.Filled.Send, null); Spacer(Modifier.width(8.dp)); Text("كلم المطور على واتساب", fontWeight = FontWeight.Bold) }
+            OutlinedButton(
+                onClick = { open(DEV_CARD) },
+                modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
+            ) { Icon(Icons.Filled.Person, null); Spacer(Modifier.width(8.dp)); Text("كارت التواصل بتاعه") }
+            Text("الإصدار 0.3", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Plays the trimmed range in a loop, cropped like the final sticker, with the chosen audio. */
+@Composable
+fun LivePreview(
+    uri: Uri, info: VideoInfo, startMs: Long, endMs: Long, cx: Float, cy: Float, zoom: Float,
+    audioMode: Int, snd: Snd, muted: Boolean,
+) {
+    val ctx = LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+        val box = maxWidth
+        val minSide = min(info.width, info.height).coerceAtLeast(1).toFloat()
+        val dw = box * (zoom * info.width / minSide)
+        val dh = box * (zoom * info.height / minSide)
+        val ox = box / 2 - dw * cx
+        val oy = box / 2 - dh * cy
+        val m = Modifier.requiredSize(dw, dh).offset(ox + (box - dw) / 2, oy + (box - dh) / 2)
+        if (info.isGif) {
+            AnimatedWebp(File(uri.path!!), m)
+        } else {
+            val mpRef = remember(uri) { arrayOfNulls<android.media.MediaPlayer>(1) }
+            val st by rememberUpdatedState(startMs)
+            val en by rememberUpdatedState(endMs)
+            val am by rememberUpdatedState(audioMode)
+            val sd by rememberUpdatedState(snd)
+            val mu by rememberUpdatedState(muted)
+            DisposableEffect(uri) { onDispose { try { mpRef[0]?.release() } catch (_: Exception) {}; mpRef[0] = null; Player.stop() } }
+            LaunchedEffect(startMs) { try { mpRef[0]?.seekTo(startMs.toInt(), android.media.MediaPlayer.SEEK_CLOSEST) } catch (_: Exception) {} }
+            LaunchedEffect(audioMode, muted) {
+                val v = if (audioMode == 0 && !muted) 1f else 0f
+                try { mpRef[0]?.setVolume(v, v) } catch (_: Exception) {}
+                if (audioMode != 1 || muted) Player.stop()
+            }
+            LaunchedEffect(uri) {
+                while (true) {
+                    delay(40)
+                    val mp = mpRef[0] ?: continue
+                    try {
+                        if (mp.isPlaying && mp.currentPosition >= en) {
+                            mp.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST)
+                            if (am == 1 && !mu) Player.playAsset(ctx, sd.asset)
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+            AndroidView(
+                modifier = m,
+                factory = { c ->
+                    android.view.TextureView(c).apply {
+                        surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(t: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                try {
+                                    val mp = android.media.MediaPlayer()
+                                    mp.setDataSource(c, uri)
+                                    mp.setSurface(android.view.Surface(t))
+                                    mp.setOnPreparedListener {
+                                        val v = if (am == 0 && !mu) 1f else 0f
+                                        it.setVolume(v, v)
+                                        it.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST)
+                                        it.start()
+                                        if (am == 1 && !mu) Player.playAsset(c, sd.asset)
+                                    }
+                                    mp.setOnCompletionListener { it.seekTo(st.toInt(), android.media.MediaPlayer.SEEK_CLOSEST); it.start() }
+                                    mp.prepareAsync()
+                                    mpRef[0] = mp
+                                } catch (_: Exception) {}
+                            }
+                            override fun onSurfaceTextureSizeChanged(t: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+                            override fun onSurfaceTextureDestroyed(t: android.graphics.SurfaceTexture): Boolean {
+                                try { mpRef[0]?.release() } catch (_: Exception) {}
+                                mpRef[0] = null
+                                return true
+                            }
+                            override fun onSurfaceTextureUpdated(t: android.graphics.SurfaceTexture) {}
+                        }
+                    }
+                },
+            )
+        }
+    }
+}

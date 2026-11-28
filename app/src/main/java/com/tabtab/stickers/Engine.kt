@@ -40,8 +40,8 @@ object Engine {
     const val SIZE = 512
     const val MAX_BYTES = 500 * 1024
     const val MAX_MS = 5_000L
-    private const val STEP_MS = 100L
-    private val QUALITIES = intArrayOf(80, 62, 46, 32, 20)
+    private const val STEP_MS = 80L
+    private val QUALITIES = intArrayOf(70, 54, 40, 30, 22)
 
     @Suppress("DEPRECATION")
     private fun movie(uri: Uri): android.graphics.Movie? = try {
@@ -109,8 +109,6 @@ object Engine {
         onProgress: (Float) -> Unit,
     ): StickerResult = withContext(Dispatchers.Default) {
         val gifMovie = if (info.isGif) movie(uri) else null
-        val r = MediaMetadataRetriever()
-        if (!info.isGif) r.setDataSource(ctx, uri)
         try {
             val total = (endMs - startMs).coerceIn(STEP_MS, MAX_MS)
             val n = (total / STEP_MS).toInt().coerceAtLeast(1)
@@ -118,62 +116,81 @@ object Engine {
             val f = min(1f, SIZE * crop.zoom / minSide)
             val sw = (info.width * f).roundToInt().coerceAtLeast(2)
             val sh = (info.height * f).roundToInt().coerceAtLeast(2)
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-            val frames = ArrayList<Array<ByteArray>>()
-            var first: Bitmap? = null
-            for (i in 0 until n) {
-                val t = startMs + i * STEP_MS
-                var src = if (gifMovie != null) gifFrame(gifMovie, t, sw, sh) else r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
-                if (src == null) {
-                    // keep timing by repeating the last frame
-                    if (frames.isNotEmpty()) { frames.add(frames.last()); onProgress((i + 1f) / n); continue }
-                    throw IllegalStateException("مقدرتش أقرا الفيديو")
-                }
-                val side = min(src.width, src.height) / crop.zoom
-                val left = (crop.cx * src.width - side / 2).coerceIn(0f, src.width - side)
-                val top = (crop.cy * src.height - side / 2).coerceIn(0f, src.height - side)
-                val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-                val c = Canvas(out)
-                c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + side).toInt(), (top + side).toInt()), Rect(0, 0, SIZE, SIZE), paint)
-                src.recycle()
-                if (caption.isNotBlank()) drawCaption(c, caption.trim())
-                frames.add(Array(QUALITIES.size) { encode(out, QUALITIES[it]) })
-                if (first == null) first = out.copy(Bitmap.Config.ARGB_8888, false) else Unit
-                out.recycle()
-                onProgress((i + 1f) / n * 0.9f)
+            val slots = arrayOfNulls<Array<ByteArray>>(n)
+            val firstRef = java.util.concurrent.atomic.AtomicReference<Bitmap?>(null)
+            val done = java.util.concurrent.atomic.AtomicInteger(0)
+            val workers = if (info.isGif) 1 else 4
+            kotlinx.coroutines.coroutineScope {
+                (0 until workers).map { w ->
+                    kotlinx.coroutines.async {
+                        val rr = MediaMetadataRetriever()
+                        if (!info.isGif) rr.setDataSource(ctx, uri)
+                        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                        try {
+                            var i = w
+                            while (i < n) {
+                                kotlinx.coroutines.ensureActive()
+                                val t = startMs + i * STEP_MS
+                                val src = if (gifMovie != null) gifFrame(gifMovie, t, sw, sh)
+                                else rr.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, sw, sh)
+                                if (src != null) {
+                                    val side = min(src.width, src.height) / crop.zoom
+                                    val left = (crop.cx * src.width - side / 2).coerceIn(0f, src.width - side)
+                                    val top = (crop.cy * src.height - side / 2).coerceIn(0f, src.height - side)
+                                    val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+                                    val c = Canvas(out)
+                                    c.drawBitmap(src, Rect(left.toInt(), top.toInt(), (left + side).toInt(), (top + side).toInt()), Rect(0, 0, SIZE, SIZE), paint)
+                                    src.recycle()
+                                    if (caption.isNotBlank()) drawCaption(c, caption.trim())
+                                    slots[i] = Array(QUALITIES.size) { encode(out, QUALITIES[it]) }
+                                    if (i == 0) firstRef.set(out.copy(Bitmap.Config.ARGB_8888, false))
+                                    out.recycle()
+                                }
+                                onProgress(done.incrementAndGet().toFloat() / n * 0.9f)
+                                i += workers
+                            }
+                        } finally { rr.release() }
+                    }
+                }.forEach { it.await() }
             }
+            // repeat neighbours for frames that could not be read
+            var lastGood: Array<ByteArray>? = slots.firstOrNull { it != null }
+            if (lastGood == null) throw IllegalStateException("مقدرتش أقرا الفيديو")
+            val frames = ArrayList<Array<ByteArray>>()
+            for (sl in slots) { if (sl != null) lastGood = sl; frames.add(lastGood!!) }
+            val first: Bitmap? = firstRef.get()
             val firstFrame = first ?: throw IllegalStateException("مفيش فريمات")
 
             // pick the best combo (frame skip k, quality index) that fits under the limit
             var count = frames.size
             var shortened = false
             while (true) {
-                var best: Triple<Int, Int, Double>? = null
+                // prefer smooth motion: lowest frame skip first, then the best quality that fits
+                var pick: Pair<Int, Int>? = null
                 for (k in 1..4) {
                     val idxs = (0 until count step k).toList()
                     for (qi in QUALITIES.indices) {
+                        if (k == 1 && QUALITIES[qi] < 30) continue
                         val size = 200 + idxs.sumOf { frames[it][qi].size + 40 }
-                        if (size <= MAX_BYTES - 1500) {
-                            val score = QUALITIES[qi] * sqrt(10.0 / k)
-                            if (best == null || score > best.third) best = Triple(k, qi, score)
-                        }
+                        if (size <= MAX_BYTES - 1500) { pick = Pair(k, qi); break }
                     }
+                    if (pick != null) break
                 }
-                if (best != null) {
-                    val (k, qi, _) = best
+                if (pick != null) {
+                    val (k, qi) = pick
                     val idxs = (0 until count step k).toList()
                     val dur = idxs.size * STEP_MS * k
                     val bytes = Webp.assemble(idxs.map { frames[it][qi] }, (STEP_MS * k).toInt())
                     onProgress(1f)
-                    return@withContext StickerResult(bytes, dur, 10f / k, QUALITIES[qi], shortened, firstFrame)
+                    return@withContext StickerResult(bytes, dur, 1000f / (STEP_MS * k), QUALITIES[qi], shortened, firstFrame)
                 }
-                if (count <= 6) throw IllegalStateException("الفيديو تقيل أوي، جرب مقطع أقصر")
+                if (count <= 8) throw IllegalStateException("الفيديو تقيل أوي، جرب مقطع أقصر")
                 count = (count * 0.85).toInt()
                 shortened = true
             }
             @Suppress("UNREACHABLE_CODE")
             error("unreachable")
-        } finally { r.release() }
+        } finally { }
     }
 
     private fun drawCaption(c: Canvas, text: String) {

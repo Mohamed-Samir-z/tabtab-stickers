@@ -16,7 +16,7 @@ val SOUNDS = listOf(
 
 object Player {
     private var mp: MediaPlayer? = null
-    private fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null }
+    fun stop() { try { mp?.release() } catch (_: Exception) {}; mp = null }
 
     fun playAsset(ctx: Context, asset: String) {
         stop()

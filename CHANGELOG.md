@@ -15,3 +15,8 @@
 - Max sticker length is now 5 seconds (default and cap). WhatsApp's sticker-pack docs allow 10 s, but they do not cover sharing a sticker file directly, and in-app WhatsApp limits are reported as shorter, so 5 s is the safe value everywhere.
 - Fix: "send to WhatsApp" delivered a still image. Root cause: WhatsApp treats a webp shared as a plain file (ACTION_SEND) as a photo and drops the animation; an animated sticker only goes out as a real sticker from a sticker pack. Now the sticker is delivered through the sticker-pack provider (the official WhatsApp flow): the app adds/updates the "طبطب ستيكرز" pack and he picks the sticker in WhatsApp's sticker tray. Packs need 3+ stickers, so 3 small original starter stickers pad the pack until he has 3 of his own.
 - The sound is still sent as a separate audio message (stickers cannot carry audio).
+- Live preview: the trimmed loop plays in the square crop (TextureView + MediaPlayer), with the chosen audio (video audio, or the library sound each loop), mute button. GIFs loop in the same preview.
+- Fix: finished-sticker preview was blank (the preview file was written after the first draw). Now written before display.
+- Faster build: frames extracted in 4 parallel workers, 12.5 fps base, 5 quality levels; progress shows real percentage, with a cancel button.
+- Smoother output: keeps 12.5 fps whenever it fits under 500 KB at quality 30 or better, before dropping to 6 fps.
+- About screen ("عن التطبيق"): "من تطوير الباشمهندس محمد سمير", WhatsApp button (wa.me with a prefilled message) and contact-card button.
